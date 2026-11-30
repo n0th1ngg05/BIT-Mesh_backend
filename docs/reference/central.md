@@ -34,3 +34,23 @@ They are required: without the variable they fail, they do not skip. Run them th
 ```bash
 tools/with-postgres.sh python -m pytest tests/central
 ```
+
+## Keys and certificates (`central/records/keys.py`, `central/processing/certificates.py`) [P-19, P-28]
+- `KeyManager(data_dir, records, mode, config, engine)`: files in `<data_dir>/keys/`: `root.pem`, and per issuer
+  `issuer-<id>.pem` (private key, mode 0600) and `issuer-<id>.cert` (SSZ of its `IssuerCertificate`). Every key is also a row in
+  `keys` (path relative to `data_dir`). Testbench creates `root.pem` on first run; production **fails startup** if it is absent
+  (`KeyManagerError`) and never creates one. The extra `engine` argument (not in the plan's signature) is how the manager reads
+  and writes the `keys` table.
+- `current_issuer(now_ms)`: the valid issuer with the latest end; if none is valid it creates one (`valid_from = now`,
+  `valid_until = now + certs.issuer_valid_days`), signs it with the root (domain `issuer-cert`) and records it. Old issuers
+  stay in the table, so `issuer_cert_for(key_id)` can still return them. A leaf certificate issued under an old issuer keeps
+  verifying (phase 2 ruling, see `security.md`, OPEN-045).
+- `issue_device_cert(keys, config, signing_key, encryption_key, attestation, now_ms) -> (DeviceCertificate, IssuerCertificate)`:
+  valid for `certs.device_valid_days`.
+- `issue_balance_cert(keys, records, conn, address, now_ms) -> (BalanceCertificate, IssuerCertificate)`: current balance, last
+  nonce, `in_pool` (account is pool-locked) and the revocation list; `KeyError` for an unknown account. The contract holds at
+  most 1024 revoked addresses; with more, the certificate carries the first 1024 by address (known limit).
+- Tests: `tests/central/test_certificates.py`. The vector `contracts/test-vectors/central-certs.json` holds certificates from
+  this code (issuer, rollover, device, revoked, balance) and is verified by Python (`crypto.py`) and by Rust
+  (`cargo test -p bitmesh-app --test central_certs`). Regenerate with `tools/with-postgres.sh python tools/gen_central_certs.py`;
+  signatures are randomised, so both tests check validity, not bytes.
