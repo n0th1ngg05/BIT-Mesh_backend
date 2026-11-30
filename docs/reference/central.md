@@ -60,7 +60,7 @@ tools/with-postgres.sh python -m pytest tests/central
 - `issue_challenge(now_ms) -> (challenge, expires_ms)`: 32 random bytes, valid 5 minutes (`CHALLENGE_TTL_MS`, master 11.2),
   single use, kept in memory only (a restart invalidates them; the device asks again). Expired challenges are dropped when a new one is issued.
 - `enrol(conn, request, now_ms) -> EnrolResponse`, in this order:
-  1. the challenge must be unknown-to-nobody, unused and not expired (valid up to and including `expires_ms`), else `unauthorised` ("bad_challenge"); it is used up even if a later check fails;
+  1. the challenge must be one the server issued, still unused and not expired (valid up to and including `expires_ms`), else `unauthorised` ("bad_challenge"); it is used up even if a later check fails;
   2. attestation must be 0, 1 or 2 and both keys valid compressed P-256 points, else `malformed`;
   3. attestation 0 in production → `not_testbench`; attestation ≥ 1 (either mode) → `not_built` ("attestation") until phase 9;
   4. a revoked device → `unauthorised` ("revoked device");
@@ -69,3 +69,13 @@ tools/with-postgres.sh python -m pytest tests/central
 - Errors are `CentralError(code, detail)` with the master 6.4 codes (`Malformed`, `Unauthorised`, `NotBuilt`, `NotTestbench`). The caller commits or rolls back the transaction: raise before commit means nothing is written.
 - The `EnrolRequest` envelope signature (proof the device holds the signing key) is checked by the WebSocket layer (task 4), not here.
 - Tests: `tests/central/test_enrolment.py`, `tests/test_crypto_keys.py`.
+
+## HTTP and WebSocket server (`central/app.py`, `central/processing/ws.py`)
+
+Built and tested (`tests/central/test_ws.py`, 14 tests, TestClient with a fixed clock).
+
+- `create_app(config, mode, records, keys, engine, admin_token=None, clock=now_ms, handlers=None)`; `main()` (`bitmesh-central`) reads `BITMESH_MODE`, `BITMESH_CONFIG_DIR`, `BITMESH_OVERRIDES`, `BITMESH_DATA_DIR` (default `./data`), `BITMESH_CENTRAL_DB_URL` and `BITMESH_CENTRAL_ADMIN_TOKEN` (the last two required), creates the tables and serves on `0.0.0.0:8100`.
+- `GET /health` → `{"ok":true,"time_ms"}`. `GET /root-key` (testbench only; production 403 `{"code":5,"detail":"not_testbench"}`). `GET /enrol/challenge` → `{"challenge":"0x…","expires_ms"}`. `WS /ws`: binary frames only (a text frame closes with 1003).
+- Per frame: decode (bad frame → `ErrorMsg{1}`, connection stays open); `sent_ms` further than `clock.max_offset_ms` from the server clock → `ErrorMsg{1}`; `EnrolRequest` is verified against the `signing_key` inside the request (sender must be that key's address); every other type against the stored, unrevoked, unexpired device certificate. Unknown/revoked/expired device or bad signature → `ErrorMsg{2}` then close 4002 (OPEN-049). A known type with no handler → `ErrorMsg{1}`. One database transaction per message.
+- Replies are envelopes signed with the current issuer key (OPEN-048).
+- Handlers live in a dict keyed by `MsgType`; only `EnrolRequest` is registered so far (transactions arrive in task 5).
