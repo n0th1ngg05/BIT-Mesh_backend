@@ -24,7 +24,7 @@ from bitmesh_contracts import crypto
 from bitmesh_contracts.codes import ErrorCode, MsgType
 from bitmesh_contracts.envelope import ENVELOPE_VERSION, Envelope, EnvelopeUnsigned, decode_frame, encode_frame, message_class, unsigned
 from bitmesh_contracts.ids import address_from_key
-from bitmesh_contracts.messages import EnrolRequest, EnrolResponse, ErrorMsg
+from bitmesh_contracts.messages import BalanceCertRequest, CentralTxSubmit, EnrolRequest, EnrolResponse, ErrorMsg
 from bitmesh_contracts.types import Address, ByteList, ContractError, PublicKeyBytes, SignatureBytes, decode
 
 from .errors import CentralError
@@ -51,6 +51,7 @@ class Services:
     enrolment: object
     config: object
     mode: object
+    transactions: object = None
 
 
 Reply = tuple[MsgType, object]
@@ -79,8 +80,20 @@ def handle_enrol(ctx: Context, request: EnrolRequest) -> Reply:
     return MsgType.EnrolResponse, response
 
 
+def handle_balance_request(ctx: Context, request: BalanceCertRequest) -> Reply:
+    return MsgType.BalanceCertResponse, ctx.services.transactions.handle_balance_request(ctx.conn, ctx.sender, request, ctx.now_ms)
+
+
+def handle_central_tx(ctx: Context, submit: CentralTxSubmit) -> Reply:
+    return MsgType.CentralTxReceipt, ctx.services.transactions.handle_central_tx(ctx.conn, submit, ctx.now_ms)
+
+
 def default_handlers() -> dict[MsgType, Handler]:
-    return {MsgType.EnrolRequest: handle_enrol}
+    return {
+        MsgType.EnrolRequest: handle_enrol,
+        MsgType.BalanceCertRequest: handle_balance_request,
+        MsgType.CentralTxSubmit: handle_central_tx,
+    }
 
 
 @dataclass

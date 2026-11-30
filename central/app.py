@@ -18,6 +18,7 @@ from bitmesh_contracts.config import Config, ConfigError, Mode, load_config, rea
 
 from central.processing import ws
 from central.processing.enrolment import EnrolmentService
+from central.processing.transactions import TransactionService
 from central.records.keys import KeyManager
 from central.records.repo import Records
 
@@ -38,7 +39,8 @@ def create_app(config: Config, mode: Mode, records: Records, keys: KeyManager, e
     """`engine` is the SQLAlchemy engine the records live on. `admin_token` guards the read and admin API (task 6)."""
     app = FastAPI(title="BIT-Mesh central server")
     enrolment = EnrolmentService(keys, records, config, mode)
-    services = ws.Services(records=records, keys=keys, enrolment=enrolment, config=config, mode=mode)
+    services = ws.Services(records=records, keys=keys, enrolment=enrolment, config=config, mode=mode,
+                             transactions=TransactionService(keys, records, config))
     handler_table = ws.default_handlers() if handlers is None else handlers
     app.state.services = services
     app.state.engine = engine

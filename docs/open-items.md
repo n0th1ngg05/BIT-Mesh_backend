@@ -91,3 +91,4 @@ code implementing a working answer is tagged with its proposal number (`[P-xx]`)
 
 | OPEN-048 | Which key signs the central server's reply envelopes. The master names none; the build signs with the current issuer key (sender = address of that key). Needs a team decision. |
 | OPEN-049 | How "connection closed with code 2" (master 11.2) maps to WebSocket: code 2 is illegal, so the build sends `ErrorMsg{2}` then closes with 4002. Needs confirmation. |
+| OPEN-050 | Central transaction details the master leaves open: whether `timestamp_ms` is checked centrally (not applied now; reason 8 is unused), whether rejected submissions are stored (not stored now), and whether a device may ask for another account's balance certificate (refused now). |

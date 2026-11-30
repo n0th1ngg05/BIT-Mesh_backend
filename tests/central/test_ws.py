@@ -197,12 +197,13 @@ def test_an_expired_device_certificate_is_refused(tmp_path, db):
 
 
 def test_a_known_type_without_a_handler_gets_a_malformed_error(tmp_path, db):
-    # BalanceCertRequest has no handler until task 5 registers one
+    # ConsensusRequest is a pool message: the central server has no handler for it
     client, _, _ = make_client(tmp_path, db)
     dev = Device()
     with client.websocket_connect("/ws") as ws:
         enrol(client, ws, dev)
-        ws.send_bytes(dev.frame(MsgType.BalanceCertRequest, BalanceCertRequest(address=dev.address)))
+        from bitmesh_contracts.messages import ConsensusRequest
+        ws.send_bytes(dev.frame(MsgType.ConsensusRequest, ConsensusRequest(tx_id=b"\x00" * 32, sender=dev.address)))
         expect_error(ws, ErrorCode.MALFORMED)
 
 
@@ -223,3 +224,28 @@ def test_production_refuses_a_simulated_attestation_over_the_websocket(tmp_path,
     with client.websocket_connect("/ws") as ws:
         ws.send_bytes(dev.frame(MsgType.EnrolRequest, dev.enrol_request(client.get("/enrol/challenge").json()["challenge"])))
         expect_error(ws, ErrorCode.NOT_TESTBENCH)
+
+
+def test_balance_request_and_central_tx_over_the_websocket(tmp_path, db):
+    from bitmesh_contracts.messages import BalanceCertResponse, CentralTxReceipt, CentralTxSubmit, SignedTx, TxBody
+    from bitmesh_contracts.types import Hash32
+    from central.records.repo import Account
+
+    client, _, rec = make_client(tmp_path, db)
+    alice, bob = Device(), Device()
+    with client.websocket_connect("/ws") as ws:
+        enrol(client, ws, alice)
+        enrol(client, ws, bob)
+        with db.begin() as conn:
+            rec.upsert_account(conn, Account(alice.address, 100, 0, None))
+        ws.send_bytes(alice.frame(MsgType.BalanceCertRequest, BalanceCertRequest(address=alice.address)))
+        msg_type, env = read(ws)
+        assert msg_type is MsgType.BalanceCertResponse
+        assert int(BalanceCertResponse.decode_bytes(bytes(env.payload)).balance_cert.balance) == 100
+        body = TxBody(nonce=1, timestamp_ms=NOW, sender=alice.address, receiver=bob.address, amount=30)
+        tx = SignedTx(body=body, h2=Hash32(b"\x00" * 32), h3=crypto.sign(alice.key, "tx", body.encode_bytes()))
+        ws.send_bytes(alice.frame(MsgType.CentralTxSubmit, CentralTxSubmit(tx=tx)))
+        msg_type, env = read(ws)
+        assert msg_type is MsgType.CentralTxReceipt
+        receipt = CentralTxReceipt.decode_bytes(bytes(env.payload))
+        assert receipt.approved and int(receipt.balance_cert.balance) == 70

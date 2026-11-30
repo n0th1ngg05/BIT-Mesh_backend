@@ -79,3 +79,11 @@ Built and tested (`tests/central/test_ws.py`, 14 tests, TestClient with a fixed 
 - Per frame: decode (bad frame → `ErrorMsg{1}`, connection stays open); `sent_ms` further than `clock.max_offset_ms` from the server clock → `ErrorMsg{1}`; `EnrolRequest` is verified against the `signing_key` inside the request (sender must be that key's address); every other type against the stored, unrevoked, unexpired device certificate. Unknown/revoked/expired device or bad signature → `ErrorMsg{2}` then close 4002 (OPEN-049). A known type with no handler → `ErrorMsg{1}`. One database transaction per message.
 - Replies are envelopes signed with the current issuer key (OPEN-048).
 - Handlers live in a dict keyed by `MsgType`; only `EnrolRequest` is registered so far (transactions arrive in task 5).
+
+## Normal-mode transactions (`central/processing/transactions.py`)
+
+Built and tested (`tests/central/test_transactions.py`, 13 tests, plus one WebSocket end-to-end test). `TransactionService(keys, records, config)` (a class, like `EnrolmentService`) has:
+
+- `handle_central_tx(conn, submit, now_ms) -> CentralTxReceipt`. The sender's device must be known, unrevoked and unexpired and have an account (else `unauthorised`). Receipt reasons, first failure wins: 1 h3 does not verify against the device's signing key; 9 receiver unknown; 10 sender pool-locked; 4 nonce is not last_nonce + 1; 6 balance below amount; 12 amount zero; 11 sender is receiver. Both account rows are locked `FOR UPDATE` in address order, so a concurrent double submit gives one success and one `bad_nonce`, and opposite transfers do not deadlock. On success the sender's balance and nonce and the receiver's balance change, a `transactions` row is stored (source `central`, status `settled`) and an audit row of kind `central_tx` is written. Every receipt carries a fresh balance certificate for the sender, also after a rejection (balances unchanged). The `h2` field is not checked centrally (it is a pool proof).
+- `handle_balance_request(conn, requester, request, now_ms) -> BalanceCertResponse`: own address only (else `unauthorised`); unknown account is `malformed`. Decisions not in the master are in OPEN-050.
+- WebSocket types 29 (`BalanceCertRequest`) and 31 (`CentralTxSubmit`) are registered and answered with 30 and 32.
