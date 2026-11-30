@@ -45,6 +45,14 @@ pub enum LedgerError {
     Overflow,
     #[error("sender and receiver are the same account")]
     SameAccount,
+    #[error("block has no decisions")]
+    EmptyBlock,
+    #[error("block does not link to the previous block")]
+    BadPrevHash,
+    #[error("block Merkle root does not match its decisions")]
+    BadMerkleRoot,
+    #[error("bad block signature")]
+    BadBlockSignature,
 }
 
 struct Entry {

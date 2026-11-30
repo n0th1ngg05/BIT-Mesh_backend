@@ -10,6 +10,9 @@ bitmesh-auth = { path = "../auth" }
 bitmesh-transaction = { path = "../transaction" }
 bitmesh-consensus = { path = "../consensus" }
 thiserror = "2.0.21"
+ethereum_ssz = "0.10.4"
+ethereum_ssz_derive = "0.10.4"
+ssz_types = "0.14.1"
 
 [dev-dependencies]
-ssz_types = "0.14.1"
+rand = "0.10.4"

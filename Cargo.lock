@@ -500,6 +500,9 @@ dependencies = [
  "bitmesh-consensus",
  "bitmesh-contracts",
  "bitmesh-transaction",
+ "ethereum_ssz",
+ "ethereum_ssz_derive",
+ "rand 0.10.4",
  "ssz_types",
  "thiserror",
 ]
