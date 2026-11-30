@@ -3,8 +3,10 @@
 A hybrid transaction system using a custom blockchain design: centralised while the central server is
 reachable, with local decentralised pools during disruption. NTCC research-based project.
 
-**Status:** blueprints locked; no product code yet. Build from [the master blueprint](docs/blueprints/00-master-blueprint.md)
-and the phase plans in order. Proposal-based values are **pending team review** (decision 0002). Performance targets are unmeasured.
+**Status:** blueprints locked; **phase 1 of 11 done** (workspaces, configuration and mode switch, all messages in Rust and
+Python with shared test vectors, dependency check; see [build log](docs/build-log/phase-01.md)). Nothing runs as a system yet.
+Build from [the master blueprint](docs/blueprints/00-master-blueprint.md) and the phase plans in order.
+Proposal-based values are **pending team review** (decision 0002). Performance targets are unmeasured.
 
 ## Start here
 | Question | Document |
@@ -16,10 +18,25 @@ and the phase plans in order. Proposal-based values are **pending team review** 
 | Whom do I consult? | [Ownership](docs/ownership.md) |
 | How do I change something locked? | [Change process](docs/change-process.md) |
 | How do I build it? | [Blueprints](docs/blueprints/) |
-| How does each built part work? | [Reference](docs/reference/) (written as parts are built) |
+| How does each built part work? | [Reference](docs/reference/): [contracts](docs/reference/contracts.md), [config and modes](docs/reference/config-and-modes.md), [node crates](docs/reference/node.md), [operations](docs/reference/operations.md) |
 | What has been built so far? | [Build log](docs/build-log/) |
 | What fills the undecided items? | [Proposals for team review](docs/proposals/2026-11-30-gap-proposals.md) |
 | Why is it built this way? | [Decisions](docs/decisions/), [design](docs/design/) |
+
+## Getting started
+Needs Rust (stable), Python 3.11+, and later PostgreSQL 15+ and Node 20+ (details and install notes in
+[operations](docs/reference/operations.md)). From this folder:
+```bash
+export CARGO_TARGET_DIR=$HOME/bitmesh-target                          # keep build output out of OneDrive
+uv venv --python 3.11 $HOME/bitmesh-venv                              # once
+uv pip install --python $HOME/bitmesh-venv/bin/python -e ".[dev]"     # once
+cargo build --workspace
+cargo test --workspace                       # 30 tests
+python -m pytest tests                       # 191 tests (use the venv's python)
+python tools/check_deps.py                   # crate dependency rules
+cargo run -p bitmesh-contracts --bin gen_vectors   # only after changing a contract; rewrites the shared vectors
+```
+Nothing else runs yet: the node binary does nothing and the central server and dashboard do not exist.
 
 ## Map
 ```text
@@ -55,5 +72,6 @@ The dashboard UI lives in `app/frontend`, beside this folder and outside this re
 - `.gitkeep` files only keep empty folders in Git; remove one when its folder gets real files.
 
 ## Modes
-`BITMESH_MODE=production` (default) or `testbench`. Any other value must stop startup.
-This describes the required behaviour; it is not implemented yet.
+`BITMESH_MODE=production` (default) or `testbench`. Any other value stops startup. The switch and the configuration
+merge are implemented (see [config and modes](docs/reference/config-and-modes.md)); the rest of the mode differences
+arrive with the phases that need them.
