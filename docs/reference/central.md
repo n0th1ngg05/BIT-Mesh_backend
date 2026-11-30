@@ -23,7 +23,7 @@ takes an open SQLAlchemy connection, so a request does all its writes in one dat
 Balances use `numeric(20,0)` because contract amounts are unsigned 64-bit and do not fit a signed `bigint`.
 
 `Records` methods: `get_account`, `lock_account` (`SELECT … FOR UPDATE`; raises `KeyError` if unknown), `upsert_account`,
-`insert_device`, `get_device`, `update_device_certificate`, `revoke_device`, `list_revoked`, `insert_transaction`,
+`insert_device`, `upsert_device`, `ensure_account`, `get_device`, `revoke_device`, `list_revoked`, `insert_transaction`,
 `get_transaction`, `list_transactions`, `insert_audit`, `list_audit`, `list_pools`, `list_reviews`, `insert_key`,
 `get_key`, `list_keys`. Lists are newest first with `limit` and a `before` cursor: `created_ms` for transactions
 (rows sharing one millisecond at a page edge can be skipped), `id` for audit and reviews, `formed_ms` for pools.
@@ -54,3 +54,18 @@ tools/with-postgres.sh python -m pytest tests/central
   this code (issuer, rollover, device, revoked, balance) and is verified by Python (`crypto.py`) and by Rust
   (`cargo test -p bitmesh-app --test central_certs`). Regenerate with `tools/with-postgres.sh python tools/gen_central_certs.py`;
   signatures are randomised, so both tests check validity, not bytes.
+
+## Enrolment (`central/processing/enrolment.py`, `errors.py`) [P-19, P-28, P-37; OPEN-028, OPEN-029]
+`EnrolmentService(keys, records, config, mode)` (the plan names two functions; a class holds the open challenges):
+- `issue_challenge(now_ms) -> (challenge, expires_ms)`: 32 random bytes, valid 5 minutes (`CHALLENGE_TTL_MS`, master 11.2),
+  single use, kept in memory only (a restart invalidates them; the device asks again). Expired challenges are dropped when a new one is issued.
+- `enrol(conn, request, now_ms) -> EnrolResponse`, in this order:
+  1. the challenge must be unknown-to-nobody, unused and not expired (valid up to and including `expires_ms`), else `unauthorised` ("bad_challenge"); it is used up even if a later check fails;
+  2. attestation must be 0, 1 or 2 and both keys valid compressed P-256 points, else `malformed`;
+  3. attestation 0 in production → `not_testbench`; attestation ≥ 1 (either mode) → `not_built` ("attestation") until phase 9;
+  4. a revoked device → `unauthorised` ("revoked device");
+  5. creates the account with balance 0 and nonce 0 if new (opening balances are OPEN-028; testbench uses `/admin/credit`), stores or refreshes the device row, issues fresh device and balance certificates, writes audit kind `enrolled`.
+  Re-enrolling an address keeps its balance and nonce and returns new certificates. The address is derived from the signing key, so an address can't be claimed with another key.
+- Errors are `CentralError(code, detail)` with the master 6.4 codes (`Malformed`, `Unauthorised`, `NotBuilt`, `NotTestbench`). The caller commits or rolls back the transaction: raise before commit means nothing is written.
+- The `EnrolRequest` envelope signature (proof the device holds the signing key) is checked by the WebSocket layer (task 4), not here.
+- Tests: `tests/central/test_enrolment.py`, `tests/test_crypto_keys.py`.

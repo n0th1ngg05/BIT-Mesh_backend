@@ -67,6 +67,18 @@ def verify(pk: bytes, domain: str, ssz: bytes, sig: bytes) -> bool:
     return True
 
 
+def is_valid_public_key(pk: bytes) -> bool:
+    """A canonical compressed P-256 point: 33 bytes, tag 2 or 3, on the curve (same rule as the Rust nodes)."""
+    pk = bytes(pk)
+    if len(pk) != 33 or pk[0] not in (2, 3):
+        return False
+    try:
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), pk)
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
 def sign(private_key: ec.EllipticCurvePrivateKey, domain: str, ssz: bytes) -> bytes:
     """64-byte ``r‖s`` in low-S form."""
     r, s = utils.decode_dss_signature(private_key.sign(signing_bytes(domain, ssz), ec.ECDSA(hashes.SHA256())))

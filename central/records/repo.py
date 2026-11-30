@@ -124,9 +124,29 @@ class Records:
         return Device(bytes(r.address), bytes(r.signing_key), bytes(r.encryption_key), int(r.attestation),
                       int(r.issued_ms), int(r.expires_ms), bool(r.revoked))
 
-    def update_device_certificate(self, conn: Connection, address: bytes, issued_ms: int, expires_ms: int) -> None:
-        conn.execute(update(schema.devices).where(schema.devices.c.address == address)
-                     .values(issued_ms=issued_ms, expires_ms=expires_ms))
+    def upsert_device(self, conn: Connection, address: bytes, signing_key: bytes, encryption_key: bytes, attestation: int,
+                      issued_ms: int, expires_ms: int) -> None:
+        """Insert a device, or refresh keys and validity of a known one. Never changes `revoked`."""
+        from sqlalchemy.dialects.postgresql import insert
+
+        stmt = insert(schema.devices).values(
+            address=address, signing_key=signing_key, encryption_key=encryption_key, attestation=attestation,
+            issued_ms=issued_ms, expires_ms=expires_ms, revoked=False)
+        conn.execute(stmt.on_conflict_do_update(
+            index_elements=["address"],
+            set_={"signing_key": stmt.excluded.signing_key, "encryption_key": stmt.excluded.encryption_key,
+                  "attestation": stmt.excluded.attestation, "issued_ms": stmt.excluded.issued_ms,
+                  "expires_ms": stmt.excluded.expires_ms}))
+
+    def ensure_account(self, conn: Connection, address: bytes) -> Account:
+        """The account, created with balance 0 and nonce 0 if it does not exist (safe under concurrent calls)."""
+        from sqlalchemy.dialects.postgresql import insert
+
+        conn.execute(insert(schema.accounts).values(address=address, balance=0, last_nonce=0, pool_locked_pool_id=None)
+                     .on_conflict_do_nothing(index_elements=["address"]))
+        account = self.get_account(conn, address)
+        assert account is not None
+        return account
 
     def revoke_device(self, conn: Connection, address: bytes) -> None:
         conn.execute(update(schema.devices).where(schema.devices.c.address == address).values(revoked=True))
