@@ -2,6 +2,8 @@
 
 Sources are section numbers in the baseline documents in `Decisions Based DOCS` ("Claude doc" numbering).
 Values here must match `../config/baseline.toml`.
+Proposal-based working values (pending team review) are in `../config/working.toml` and listed in
+`blueprints/00-master-blueprint.md` section 9.2; they are not team decisions.
 
 | Key in baseline.toml | Value | Meaning | Source |
 |---|---|---|---|

@@ -1,0 +1,72 @@
+# BIT-Mesh working values (decision 0002).
+# PENDING TEAM REVIEW: proposal-based values, not team decisions.
+# Must not repeat any key from baseline.toml. Source: blueprints/00-master-blueprint.md section 9.2.
+
+[central]
+check_interval_seconds = 20         # P-09
+failed_checks = 3          # P-09
+
+[pool]
+probe_seconds = 60         # P-09
+start_reports = 5          # P-09
+min_members = 10         # P-09
+gather_extend_seconds = 60         # P-09
+member_settle_seconds = 30         # P-05
+
+[roles]
+min_validators = 4          # P-07
+backup_percent = 10         # P-02
+min_battery_pct_stand = 30         # P-05
+min_battery_pct_role = 15         # P-05
+
+[election]
+weight_reliability = 0.30       # P-05
+weight_processing = 0.25       # P-05
+weight_battery = 0.25       # P-05
+weight_security = 0.20       # P-05
+security_score_tee = 0.7        # P-05
+security_score_strongbox = 1.0        # P-05
+agreement_percent = 50         # P-05
+ballot_seconds = 30         # P-05
+
+[consensus]
+vote_deadline_ms = 1000       # P-26
+validator_failure_seconds = 60         # P-26
+
+[whiteboard]
+heartbeat_ms = 2000       # P-26
+failover_missed = 3          # P-26
+
+[clock]
+beacon_interval_ms = 10000      # P-31
+max_offset_ms = 30000      # P-31
+
+[auth]
+epoch_tolerance = 1          # P-18
+
+[channel]
+rekey_messages = 224        # P-16
+rekey_seconds = 600        # P-16
+
+[block]
+interval_ms = 5000       # P-12
+max_decisions = 100        # P-12
+
+[ledger]
+offline_cap = 500000     # P-15 (= 5,000.00 in paise; placeholder)
+
+[certs]
+balance_refresh_seconds = 900        # P-28
+device_valid_days = 365        # P-28
+issuer_valid_days = 30         # P-19
+
+[sync]
+stable_checks = 3          # P-37
+stable_window_seconds = 60         # P-37
+stable_rtt_ms = 1000       # P-37
+batch_decisions = 500        # P-37
+
+[testbench]
+sim_nodes_default = 10         # P-39
+min_members = 3          # P-07
+initial_balance = 1000000    # (testbench only)

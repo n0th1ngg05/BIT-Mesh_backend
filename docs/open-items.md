@@ -2,6 +2,10 @@
 
 Nothing here may be filled in by code or assumption. To close an item, follow `change-process.md`.
 
+**Working answers:** decision 0002 adopts the proposals in `proposals/2026-11-30-gap-proposals.md` as the
+working design for building, pending team review. Every item below stays open until the team rules on it;
+code implementing a working answer is tagged with its proposal number (`[P-xx]`).
+
 ## Discrepancies and ambiguities
 | ID | Item |
 |---|---|

@@ -66,6 +66,7 @@ authentication and suspicious activity; whiteboard changes and synchronisation e
 `node/` (Rust, pool node), `central/` (Python), `dashboard/` (Python service), `frontend/`
 (monitoring and research dashboard, separate from the user-facing mobile app), `relay/` (ESP32 + LoRa).
 This component split is an implementation choice (decision 0001), not a team protocol decision.
+The detailed build architecture is `blueprints/00-master-blueprint.md` (decision 0002, pending team review).
 
 ## Dependency rules
 1. Rust and Python never import each other's code; they interact only through messages in `contracts/`.

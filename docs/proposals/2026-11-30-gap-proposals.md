@@ -18,7 +18,8 @@ Every proposal ends with a verdict line. Mark one:
 - **Modify:** adopt with the change written in the notes.
 - **Change:** reject; write what the team wants instead, or "leave open".
 
-Section 16 is a one-page summary table for recording verdicts. The proposals depend on each other;
+Section 16 is a one-page summary table for recording verdicts. Section 11a holds two gaps found while
+this document was reviewed (N-01, N-02) and one question only the team can answer (Q-01). The proposals depend on each other;
 the main dependencies are named under each item. Reviewing sections 1 and 2 first is recommended,
 because most later items build on them.
 
@@ -136,8 +137,15 @@ security). Testbench nodes carry the level `simulated`, which production refuses
 | Remaining battery | 0.25 | Reported level; candidates need at least 30%, and phones below 15% take no role |
 | Security protocols | 0.20 | Attestation level in the device certificate: strongbox/secure_enclave 1.0, tee 0.7 |
 
+- **Member list freeze:** when gathering ends, each node broadcasts the set of signed capability
+  reports it holds, waits 30 s, and merges every set it receives. The merged set is the member list.
 - Every node computes the same ranking from the same reports: score high to low, ties broken by
   SHA-256(address + pool ID). Pool ID = SHA-256 of the sorted member addresses.
+- If ballots disagree, nodes merge member lists again before the repeat election.
+- **Late arrivals** join as ordinary members by registering with the primary whiteboard, and go to the
+  end of the standby list. Roles are not recalculated.
+- **More than 50 reachable** (production maximum): the top 50 by score form the pool; the rest gather
+  again as a separate pool.
 - Top-ranked become validators, next relayers (P-07), the rest ordinary.
 - **The vote** (1.4): each node signs the hash of the role list it computed. Roles take effect when
   more than 50% of members sign the same hash within 30 s. Otherwise, measurements are refreshed and the
@@ -159,7 +167,12 @@ self-reported figures; measured reliability and certificate-based security are h
 | 100 | 30 | 22 | 20 | 10 |
 
 The floor of 4 validators departs from 30% for pools under 14 nodes, so one validator can fail without
-stopping all transactions. **Team verdict:** Keep / Modify / Change. Notes:
+stopping all transactions.
+
+**Testbench pools under 10 nodes:** the floor of 4 does not apply. V = max(1, ⌈0.30 N⌉),
+R = max(1, ⌈0.20 N⌉), and the backup count shrinks so the whiteboard group fits inside the relayers
+(zero backups if there is one relayer). Validators and relayers never overlap. Results from these
+pools are labelled "below production minimum". **Team verdict:** Keep / Modify / Change. Notes:
 
 ### P-08 The remaining 50% (OPEN-008)
 **Proposal:** ordinary members transact, forward messages when asked, and form the **standby list**
@@ -229,7 +242,10 @@ Relayers receive directory changes only. **Team verdict:** Keep / Modify / Chang
 | RLPx | Handshake authenticated with each node's long-term identity (here: signed by the account key and the device certificate) |
 | Both | Keys derived with HKDF-SHA256 from the exchange |
 
-**Alternative noted:** libp2p's built-in Noise handshake already provides most of this with less risk (C-05).
+**Placement:** the channel runs **inside** libp2p's own encryption (TLS 1.3 on QUIC, Noise on TCP),
+as the first exchange on each connection. This means double encryption, which costs little on Wi-Fi and
+avoids writing a replacement libp2p security layer.
+**Alternative noted:** use libp2p's built-in Noise alone, which already provides most of this with less risk (C-05).
 **New tech:** libp2p mDNS, identify; X25519, HKDF. **Team verdict:** Keep / Modify / Change. Notes:
 
 ### P-30 Message formats (OPEN-030)
@@ -288,10 +304,15 @@ body itself is encrypted by the channel (P-16).
 ### P-19 Key exchange, provisioning and rotation (OPEN-019)
 **Proposal:**
 - Account key: generated in secure hardware at enrolment, never exported, rotated only by re-enrolment.
+  Used for **signing only**.
+- **Encryption key:** a second P-256 key per device for key agreement, listed in the device certificate.
+  On Android 12+ it is created in the keystore; on Android 10–11 it is a software key stored encrypted
+  by a keystore key, because hardware key agreement arrived in Android 12.
 - Session keys: per connection (P-16), forward secret.
 - Pool key: per pool session (P-18).
-- Encrypted fields for a specific reader use ECDH(P-256) + HKDF + ChaCha20-Poly1305.
-- Central server key: an offline-stored signing key whose public half ships with the app.
+- Encrypted fields for a specific reader use ECDH with the reader's encryption key + HKDF + ChaCha20-Poly1305.
+- Central server keys: an **offline root key**, whose public half ships with the app, signs a
+  short-lived **online issuing key**; the issuing key signs device and balance certificates.
 
 **Team verdict:** Keep / Modify / Change. Notes:
 
@@ -500,6 +521,39 @@ baseline: per-account nonces and reservation (P-25), hardware trust levels (P-05
 
 ---
 
+## 11a. Gaps found while reviewing this document
+
+### N-01 Central transactions while a pool is unsettled
+**Gap:** a pool member might reach the central server through mobile data while its pool is still
+offline. The central server would approve against a balance that misses the pool's debits.
+**Proposal:** an account that joined a pool is **pool-locked** until the central server settles that
+pool. A pool-locked device refuses central-mode transactions. Its balance certificate is marked
+"in pool" and the central server rejects central transactions from it until settlement; it may only
+upload its history (10.2), which triggers settlement of what it carries.
+**Team verdict:** Keep / Modify / Change. Notes:
+
+### N-02 Transactions that depend on a rejected one
+**Gap:** if the central server rejects transaction A, the receiver may already have spent A's funds in B.
+**Proposal:**
+1. The central server replays the pool chain in block order against its own balances.
+2. Every transaction that fails the replay, including dependants of a rejected one, is flagged and goes
+   to review (11.1).
+3. Central balances never go negative.
+4. "Hold" freezes the disputed amount on the receiving account, not the whole account.
+
+**Team verdict:** Keep / Modify / Change. Notes:
+
+### Q-01 For the team: what must physically run and be measured?
+Production is the final target and the testbench simulates it (P-00). The team still needs to say:
+- Android only, or iOS too? (iOS adds App Attest, Secure Enclave and stricter local-network rules.)
+- How many real phones and ESP32 + LoRa units will be available for measurements?
+- Who integrates the Rust node library into the user-facing mobile app, and by when?
+
+The answers set the build order and which hardware results appear in the report.
+**Team answer:**
+
+---
+
 ## 12. Concerns with recorded decisions
 
 These decisions stay as recorded. Each concern explains what cannot work exactly as written and how the
@@ -520,6 +574,7 @@ proposals above handle it.
 | C-11 | Self-reported battery and processing for selection (5.1) | Easy to inflate | Reliability measured by peers; security from certificates (P-05) |
 | C-12 | 200–250 MB storage (8.4) | Pool chains grow during long outages | Pruning after settlement (P-22) |
 | C-13 | Python central revalidates rules written in Rust | Two implementations can drift | Shared test vectors (rule 6) |
+| C-14 | Account key also used for key agreement (P-19 draft) | Hardware key agreement needs Android 12, while the minimum is Android 10 | Separate encryption key (P-19) |
 
 ---
 
@@ -569,6 +624,8 @@ Not in `baseline.toml` until accepted.
 | Reconnection stability | 3 checks in 60 s, each under 1,000 ms | P-37 |
 | Sync batch | 500 decisions | P-37 |
 | Simulated nodes default | 10 | P-39 |
+| Member list settle time | 30 s | P-05 |
+| Testbench minimum | 3 nodes, small-pool role rule | P-07 |
 
 ---
 
@@ -633,6 +690,9 @@ No other change to folders, module responsibilities or dependency rules.
 | P-38 | Tests | | |
 | P-42 | Matrix leftovers | | |
 | P-43 | Alternative designs | | |
+| N-01 | Pool-locked accounts | | |
+| N-02 | Rejection replay and holds | | |
+| Q-01 | Hardware and mobile scope | | |
 | Section 12 | Concerns acknowledged | | |
 | Section 13 | New technologies | | |
 | Section 14 | Parameter values | | |

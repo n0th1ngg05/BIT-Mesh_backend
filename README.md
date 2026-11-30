@@ -3,7 +3,8 @@
 A hybrid transaction system using a custom blockchain design: centralised while the central server is
 reachable, with local decentralised pools during disruption. NTCC research-based project.
 
-**Status:** structure only. No product code yet. Performance targets are unmeasured.
+**Status:** blueprints locked; no product code yet. Build from [the master blueprint](docs/blueprints/00-master-blueprint.md)
+and the phase plans in order. Proposal-based values are **pending team review** (decision 0002). Performance targets are unmeasured.
 
 ## Start here
 | Question | Document |
@@ -14,12 +15,16 @@ reachable, with local decentralised pools during disruption. NTCC research-based
 | What is undecided? | [Open items](docs/open-items.md) |
 | Whom do I consult? | [Ownership](docs/ownership.md) |
 | How do I change something locked? | [Change process](docs/change-process.md) |
+| How do I build it? | [Blueprints](docs/blueprints/) |
+| How does each built part work? | [Reference](docs/reference/) (written as parts are built) |
+| What has been built so far? | [Build log](docs/build-log/) |
+| What fills the undecided items? | [Proposals for team review](docs/proposals/2026-11-30-gap-proposals.md) |
 | Why is it built this way? | [Decisions](docs/decisions/), [design](docs/design/) |
 
 ## Map
 ```text
 contracts/   shared message definitions and test vectors
-config/      baseline.toml (agreed values)
+config/      baseline.toml (team-agreed), working.toml (pending team review)
 docs/        all project documents
 node/        Rust pool node (crates/)
 central/     Python central server

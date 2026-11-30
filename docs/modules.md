@@ -283,3 +283,73 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Open items:** 036, 040, 038
 - **Consult:** Unassigned
 - **Status:** not started
+
+## `backend/contracts/rust and contracts/python`
+- **Purpose:** Rust crate and Python package implementing the contracts
+- **Belongs:** Encoding, IDs, verification helpers (Python)
+- **Does not belong:** Business rules
+- **May depend on:** None (Python: standard libraries)
+- **Decisions:** Master blueprint 5–7 (decision 0002)
+- **Open items:** 030
+- **Consult:** Unassigned
+- **Status:** not started
+
+## `backend/contracts/schema`
+- **Purpose:** Field-by-field message and telemetry schemas
+- **Belongs:** Copies of master section 6 and telemetry JSON Schema
+- **Does not belong:** Code
+- **May depend on:** None
+- **Decisions:** Master blueprint 6, 11.3 (decision 0002)
+- **Open items:** 030
+- **Consult:** Unassigned
+- **Status:** not started
+
+## `backend/tools and backend/tests`
+- **Purpose:** Repository checks and Python tests
+- **Belongs:** Dependency check, tests for central, dashboard, contracts
+- **Does not belong:** Product code
+- **May depend on:** Everything (tests only)
+- **Decisions:** Master blueprint 0, 13 (decision 0002)
+- **Open items:** —
+- **Consult:** Unassigned
+- **Status:** not started
+
+## `backend/node/crates/ffi`
+- **Purpose:** Android bindings (phase 8)
+- **Belongs:** UniFFI exports and callback adapters
+- **Does not belong:** Business rules
+- **May depend on:** app, auth, contracts
+- **Decisions:** Master blueprint 4 (decision 0002)
+- **Open items:** 023
+- **Consult:** Unassigned
+- **Status:** not started
+
+## `backend/node/android`
+- **Purpose:** Android library module (phase 8, 11)
+- **Belongs:** Keystore provider, node service, BLE relay link, local network manager
+- **Does not belong:** User-facing app screens
+- **May depend on:** ffi (generated bindings)
+- **Decisions:** Master blueprint 3 (decision 0002)
+- **Open items:** 019-021, 023
+- **Consult:** Mizan (hardware aspects)
+- **Status:** not started
+
+## `backend/relay/firmware`
+- **Purpose:** ESP32 + SX1262 firmware in C (phase 10)
+- **Belongs:** Framing, fragmentation, forwarding, host links
+- **Does not belong:** Ledger or consensus logic
+- **May depend on:** Relay frame vectors
+- **Decisions:** Phase 10 plan (decision 0002)
+- **Open items:** 035
+- **Consult:** Mizan
+- **Status:** not started
+
+## `frontend/shared`
+- **Purpose:** Frontend shell (phase 6)
+- **Belongs:** API client, live connection, auth, layout, mode banner
+- **Does not belong:** Section-specific screens
+- **May depend on:** Dashboard service only
+- **Decisions:** Master blueprint 11.4 (decision 0002)
+- **Open items:** 036
+- **Consult:** Unassigned
+- **Status:** not started
