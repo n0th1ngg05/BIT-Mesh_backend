@@ -3,10 +3,10 @@
 A hybrid transaction system using a custom blockchain design: centralised while the central server is
 reachable, with local decentralised pools during disruption. NTCC research-based project.
 
-**Status:** blueprints locked; **phases 1 and 2 of 11 done** (phase 1: workspaces, configuration and mode switch, all messages in Rust and
+**Status:** blueprints locked; **phases 1, 2 and 3 of 11 done** (phase 1: workspaces, configuration and mode switch, all messages in Rust and
 Python with shared test vectors, dependency check; phase 2: keys, signatures, certificates, proofs, transaction checks, role election,
 tally, ledger and blocks as pure rule crates, with Python verification and phase 2 vectors; see the [phase 1](docs/build-log/phase-01.md)
-and [phase 2](docs/build-log/phase-02.md) build logs). Nothing runs as a system yet.
+and [phase 2](docs/build-log/phase-02.md) build logs; phase 3 added the central server: PostgreSQL records, enrolment, certificates, normal-mode transactions, WebSocket and read/admin API, see its [build log](docs/build-log/phase-03.md)). The central server runs on its own; nodes and the dashboard do not exist yet.
 Build from [the master blueprint](docs/blueprints/00-master-blueprint.md) and the phase plans in order.
 Proposal-based values are **pending team review** (decision 0002). Performance targets are unmeasured.
 
@@ -33,12 +33,17 @@ export CARGO_TARGET_DIR=$HOME/bitmesh-target                          # keep bui
 uv venv --python 3.11 $HOME/bitmesh-venv                              # once
 uv pip install --python $HOME/bitmesh-venv/bin/python -e ".[dev]"     # once
 cargo build --workspace
-cargo test --workspace                       # 30 tests
-python -m pytest tests                       # 191 tests (use the venv's python)
+cargo test --workspace                       # 139 tests
+tools/with-postgres.sh python -m pytest      # 442 tests; starts a throwaway PostgreSQL (needs pg_ctl on PATH)
 python tools/check_deps.py                   # crate dependency rules
 cargo run -p bitmesh-contracts --bin gen_vectors   # only after changing a contract; rewrites the shared vectors
 ```
-Nothing else runs yet: the node binary does nothing and the central server and dashboard do not exist.
+Run the central server in testbench mode (needs a PostgreSQL database; see [operations](docs/reference/operations.md)):
+```bash
+BITMESH_MODE=testbench BITMESH_CENTRAL_DB_URL=postgresql+psycopg://user@host/db BITMESH_CENTRAL_ADMIN_TOKEN=choose-a-token bitmesh-central
+curl localhost:8100/health        # then /root-key, /enrol/challenge; /api/* routes need the bearer token
+```
+The node binary does nothing yet and the dashboard does not exist.
 
 ## Map
 ```text
