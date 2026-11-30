@@ -20,13 +20,13 @@ Proposal-based values are **pending team review** (decision 0002). Performance t
 | Whom do I consult? | [Ownership](docs/ownership.md) |
 | How do I change something locked? | [Change process](docs/change-process.md) |
 | How do I build it? | [Blueprints](docs/blueprints/) |
-| How does each built part work? | [Reference](docs/reference/): [contracts](docs/reference/contracts.md), [config and modes](docs/reference/config-and-modes.md), [node crates](docs/reference/node.md), [operations](docs/reference/operations.md) |
+| How does each built part work? | [Reference](docs/reference/): [contracts](docs/reference/contracts.md), [config and modes](docs/reference/config-and-modes.md), [node crates](docs/reference/node.md), [installation](docs/reference/installation.md), [operations](docs/reference/operations.md) |
 | What has been built so far? | [Build log](docs/build-log/) |
 | What fills the undecided items? | [Proposals for team review](docs/proposals/2026-11-30-gap-proposals.md) |
 | Why is it built this way? | [Decisions](docs/decisions/), [design](docs/design/) |
 
 ## Getting started
-Needs Rust (stable), Python 3.11+, and later PostgreSQL 15+ and Node 20+ (details and install notes in
+Needs Rust (stable), Python 3.11+, PostgreSQL 15+ and later Node 20+ (full step-by-step in [installation](docs/reference/installation.md); more in
 [operations](docs/reference/operations.md)). From this folder:
 ```bash
 export CARGO_TARGET_DIR=$HOME/bitmesh-target                          # keep build output out of OneDrive
