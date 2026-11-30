@@ -19,6 +19,14 @@ impl TestIssuer {
         TestIssuer { root: SoftwareKeyStore::generate(rng), issuer: SoftwareKeyStore::generate(rng) }
     }
 
+    /// Fixed secrets, so test vectors are reproducible. Panics on an invalid scalar.
+    pub fn from_secrets(root: [u8; 32], issuer: [u8; 32]) -> Self {
+        TestIssuer {
+            root: SoftwareKeyStore::from_secrets(root, [1; 32]),
+            issuer: SoftwareKeyStore::from_secrets(issuer, [2; 32]),
+        }
+    }
+
     pub fn root_key(&self) -> PublicKeyBytes {
         self.root.signing_key()
     }

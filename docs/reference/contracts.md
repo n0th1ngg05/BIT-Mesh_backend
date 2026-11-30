@@ -76,3 +76,30 @@ compared byte for byte; Snappy output itself may differ between libraries, and b
 ```bash
 python -m pytest tests/test_telemetry_schema.py     # 21 tests
 ```
+
+## Phase 2 vectors and Python verification
+`contracts/test-vectors/phase2.json` (`{"version": 1, "cases": [...]}`) holds cases for the rules both languages
+implement. Every case has `name`, `kind`, `input` (JSON, bytes as `0x…` hex) and `expect`:
+
+| kind | input | expect |
+|---|---|---|
+| `sign` | public key, domain, SSZ hex, signature | `valid` / `invalid` (valid, high-S twin, wrong domain, tampered message, key tag 5, other key, zero signature) |
+| `cert` | `fn` = `verify_issuer` / `verify_device` / `verify_balance`, root key, certificates, revoked list, `now_ms` | `ok` or the error name (`BadSignature`, `Expired`, `NotYetValid`, `Revoked`, `WrongIssuer`, `AddressMismatch`) |
+| `h2` | pool key, pool id, body, h2, `now_ms`, rotation, tolerance | `valid` / `invalid` (epochs −2…+2 at the first and last millisecond, tolerance 0, wrong key/pool/body) |
+| `h3` | public key, body, signature | `valid` / `invalid` (includes high-S) |
+| `role_sizes` | N and parameters (production N = 3…100, testbench N = 1…12) | `{v, r, b, approvals}` |
+| `vote_certificate` | role list, validator keys, decision, approvals | `{"ok": bool}` or `{"error": name}` |
+| `block` | block, previous hash, primary key | `ok` or the error name |
+
+Rust writes the file from the app crate (the contracts crate may not depend on the rule crates):
+```bash
+cargo run -p bitmesh-app --bin gen_phase2_vectors   # rewrites contracts/test-vectors/phase2.json
+cargo test -p bitmesh-app --test phase2_vectors     # fails if the file is stale
+python -m pytest tests/test_vectors_phase2.py       # 183 tests
+```
+Generating the file runs the Rust rule on every case and panics if the result differs from the written `expect`,
+so the file never holds a case Rust disagrees with. The Python tests then run the same cases through
+`bitmesh_contracts/crypto.py` (`verify`, `sign`, `verify_issuer/device/balance`, `check_h2`, `check_h3`, `make_h2`,
+`verify_block`, `verify_vote_certificate`, `role_sizes`, plus the body containers that certificates and blocks sign).
+Python errors carry the Rust variant name in `.code`. Python verifies; it does not implement ranking, role assignment,
+the ledger, pool key grants or the channel key schedule.

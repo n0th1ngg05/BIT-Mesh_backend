@@ -7,6 +7,10 @@ publish.workspace = true
 [dependencies]
 toml = "0.8"
 thiserror = "2"
+serde = "1.0.229"
+serde_json = "1.0.154"
+ethereum_ssz = "0.10.4"
+ssz_types = "0.14.1"
 bitmesh-contracts = { path = "../../../contracts/rust" }
 bitmesh-auth = { path = "../auth" }
 bitmesh-transaction = { path = "../transaction" }

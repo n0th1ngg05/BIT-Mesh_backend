@@ -75,3 +75,9 @@ File `channel.rs` (no I/O; the handshake messages belong to the network crate, p
   the stream; the coordinating message belongs to phase 4.
 
 Tests: `cargo test -p bitmesh-auth` (`tests/proofs.rs` 8, `tests/channel.rs` 9; 38 in the crate so far).
+
+## Python verification (phase 2 task 8)
+`bitmesh_contracts/crypto.py` repeats the verification rules in Python for the central server and the dashboard:
+low-S only, compressed keys with tag 2 or 3 only, the same certificate order and error names, the same H2
+epoch rule, block and vote-certificate checks. `sign` returns low-S `r‖s` but is randomised (not RFC 6979), so
+Python signatures are never used as test vectors; Rust writes those. See `contracts.md` for the vectors.

@@ -22,7 +22,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Rule 6
 - **Open items:** 030, 038
 - **Consult:** Unassigned
-- **Status:** phase 1 done (phase1.json, telemetry samples)
+- **Status:** phase 2 done (phase1.json, phase2.json: signatures, certificates, proofs, role sizes, vote certificates, blocks; telemetry samples)
 
 ## `backend/config`
 - **Purpose:** Settings
@@ -72,7 +72,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 6, 7, 8.3
 - **Open items:** 017-020, 031-034
 - **Consult:** Unassigned (hardware aspects: Mizan)
-- **Status:** not started
+- **Status:** phase 2 done (key store trait and software/test-issuer stand-ins, signatures, envelopes, certificates, proofs H1/H2/H3, pool key grants, channel key schedule); real hardware key store not started
 
 ## `backend/node/crates/transaction`
 - **Purpose:** Transaction fields and lifecycle
@@ -82,7 +82,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 4
 - **Open items:** 013, 015, 025, 029
 - **Consult:** Prameya
-- **Status:** not started
+- **Status:** phase 2 done (build, stateless checks)
 
 ## `backend/node/crates/consensus`
 - **Purpose:** Validator voting
@@ -92,7 +92,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 2.3, 5
 - **Open items:** 004, 006, 007, 026
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 2 done (role sizes, scoring and ranking, role assignment, stand-by list, tally, vote certificates)
 
 ## `backend/node/crates/ledger`
 - **Purpose:** Balances and chain
@@ -102,7 +102,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 4.1, 9.2
 - **Open items:** 012, 014, 015, 025, 028
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 2 done (accounts, vote checks, reservations, applying decisions, blocks)
 
 ## `backend/node/crates/storage`
 - **Purpose:** Storage interface
@@ -142,7 +142,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Rule 2, modes
 - **Open items:** 039, 040
 - **Consult:** Unassigned
-- **Status:** phase 1 done for configuration and mode switch; runtime wiring not started
+- **Status:** phase 1 done for configuration and mode switch; phase 2 added the phase 2 vector generator; runtime wiring not started
 
 ## `backend/central/processing`
 - **Purpose:** Normal-mode transactions
@@ -292,7 +292,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Master blueprint 5–7 (decision 0002)
 - **Open items:** 030
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 1 done (messages); phase 2 added Python verification (`crypto.py`)
 
 ## `backend/contracts/schema`
 - **Purpose:** Field-by-field message and telemetry schemas

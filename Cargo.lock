@@ -436,6 +436,10 @@ dependencies = [
  "bitmesh-sync",
  "bitmesh-transaction",
  "bitmesh-whiteboard",
+ "ethereum_ssz",
+ "serde",
+ "serde_json",
+ "ssz_types",
  "thiserror",
  "toml",
 ]
