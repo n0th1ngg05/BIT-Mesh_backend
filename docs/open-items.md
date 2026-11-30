@@ -80,3 +80,12 @@ code implementing a working answer is tagged with its proposal number (`[P-xx]`)
 |---|---|
 | OPEN-042 | Matrix notes absent from both baseline documents: "Neural Networks Based Mesh - Done", bit-switching, "break and reconstruct", transformer LLM, BitTorrent for large files, BFT consensus. Dropped or missed? |
 | OPEN-043 | Mizan's notes describe a different design (provisional local commit, delta sync, automatic reversal, SQLite/JSON, Raspberry Pi, FLRC). Prameya's notes propose BFT with a two-thirds quorum. Neither is adopted. |
+
+## Raised while building phase 2 (gaps the blueprint leaves; working rulings in `build-log/phase-02.md`, not team decisions)
+| ID | Item |
+|---|---|
+| OPEN-044 | Block details: what the block hash covers, height and previous hash of the first block, when the first block interval starts, what the Merkle leaves are. |
+| OPEN-045 | Certificate time rule: issuer certificates last 30 days and device certificates 365; a leaf is checked against the issuer window at its own issue time, so it outlives its issuer certificate. Is that intended? |
+| OPEN-046 | Scoring and election details: reliability formula, score of a simulated or unknown attestation, median RTT definition, battery eligibility rule, and what a pool does when too few members are eligible. |
+| OPEN-047 | Ledger edge cases: what a replica does with a certified approved decision it cannot apply, and whether a newer balance certificate may replace balance and nonce mid-session. |
+

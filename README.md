@@ -3,8 +3,10 @@
 A hybrid transaction system using a custom blockchain design: centralised while the central server is
 reachable, with local decentralised pools during disruption. NTCC research-based project.
 
-**Status:** blueprints locked; **phase 1 of 11 done** (workspaces, configuration and mode switch, all messages in Rust and
-Python with shared test vectors, dependency check; see [build log](docs/build-log/phase-01.md)). Nothing runs as a system yet.
+**Status:** blueprints locked; **phases 1 and 2 of 11 done** (phase 1: workspaces, configuration and mode switch, all messages in Rust and
+Python with shared test vectors, dependency check; phase 2: keys, signatures, certificates, proofs, transaction checks, role election,
+tally, ledger and blocks as pure rule crates, with Python verification and phase 2 vectors; see the [phase 1](docs/build-log/phase-01.md)
+and [phase 2](docs/build-log/phase-02.md) build logs). Nothing runs as a system yet.
 Build from [the master blueprint](docs/blueprints/00-master-blueprint.md) and the phase plans in order.
 Proposal-based values are **pending team review** (decision 0002). Performance targets are unmeasured.
 
