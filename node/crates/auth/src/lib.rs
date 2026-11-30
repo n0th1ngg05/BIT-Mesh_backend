@@ -1,5 +1,6 @@
 //! BIT-Mesh authentication: key store trait, signatures, envelopes (and, in later tasks, certificates,
 //! proofs H1/H2/H3, pool key grants and the secure-channel key schedule). No I/O.
+pub mod certs;
 pub mod envelope;
 pub mod keys;
 pub mod sign;

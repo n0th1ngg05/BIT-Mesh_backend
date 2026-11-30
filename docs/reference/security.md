@@ -20,3 +20,25 @@ Everything here that carries a `[P-xx]` tag is a proposal pending team review.
   `BadSignature` if the signature does not verify.
 
 Tests: `cargo test -p bitmesh-auth` (`tests/keys.rs`, 13 tests).
+
+## Certificates (phase 2 task 2) [P-19, P-28]
+File `certs.rs`. Chain: root key (`TrustAnchor`) → `IssuerCertificate` → `DeviceCertificate` / `BalanceCertificate`.
+- Each signature covers the SSZ of the container **without its signature field**. Because the revocation list makes
+  the balance certificate variable-length, the unsigned forms are explicit structs: `IssuerCertificateBody`,
+  `DeviceCertificateBody`, `BalanceCertificateBody` (same field order as the full container, minus the signature).
+  Domains: `issuer-cert`, `device-cert`, `balance-cert`.
+- `verify_issuer(anchor, cert, now)`: root signature, then `valid_from ≤ now ≤ valid_until` (both inclusive).
+- `verify_device(anchor, issuer, device, revoked, now)`, in this order: issuer root-signed and valid at the time the
+  device certificate was issued, device names this issuer (`WrongIssuer`), signature, address = hash of signing key
+  (`AddressMismatch`), `issued ≤ now ≤ expires`, not in the revoked set.
+- `verify_balance(anchor, issuer, balance, device)`: same issuer rules, signature, address equals the device
+  certificate's address. A balance certificate has no expiry of its own; callers refresh it by
+  `certs.balance_refresh_seconds`.
+- Errors (`CertError`): `BadSignature`, `Expired`, `NotYetValid`, `Revoked`, `WrongIssuer`, `AddressMismatch`.
+- **Time ruling:** issuer certificates last 30 days but device certificates 365 [P-19, P-28]. If the issuer window were
+  checked against "now", every device certificate would fail after 30 days. So a leaf is checked against the issuer
+  window at the leaf's own `issued_ms`. Consequence for the team: a leaked old issuer key could sign certificates
+  back-dated into its own window, so retired issuer keys must be destroyed or an issuer revocation rule added.
+- `standins::TestIssuer` plays the central server's keys in tests and testbench (`key_id` = SHA-256 of the issuer key).
+
+Tests: `cargo test -p bitmesh-auth` (`tests/certs.rs`, 8 tests).
