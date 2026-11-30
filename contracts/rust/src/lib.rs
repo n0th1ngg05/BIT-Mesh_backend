@@ -1,1 +1,14 @@
-//! bitmesh-contracts (skeleton; filled in by later phases).
+//! BIT-Mesh contracts: every message of master blueprint section 6 as SSZ types, the wire frame
+//! (Snappy-framed SSZ envelope), type codes, identifiers and hashing helpers.
+pub mod codes;
+pub mod envelope;
+pub mod ids;
+pub mod messages;
+pub mod samples;
+pub mod types;
+
+pub use codes::*;
+pub use envelope::*;
+pub use ids::*;
+pub use messages::*;
+pub use types::*;
