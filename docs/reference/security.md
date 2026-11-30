@@ -42,3 +42,36 @@ File `certs.rs`. Chain: root key (`TrustAnchor`) → `IssuerCertificate` → `De
 - `standins::TestIssuer` plays the central server's keys in tests and testbench (`key_id` = SHA-256 of the issuer key).
 
 Tests: `cargo test -p bitmesh-auth` (`tests/certs.rs`, 8 tests).
+
+## Proofs H1, H2, H3 (phase 2 task 3) [P-17, P-18]
+File `proofs.rs`. All three cover the SSZ of the `TxBody`.
+- **H3** = the sender's account signature, domain `tx` (`make_h3`, `check_h3`).
+- **H2** = `HMAC-SHA256(epoch_key, SSZ(body))`. `epoch_key = HKDF-SHA256(ikm = pool_key, salt = pool_id,
+  info = "BITMESH/v1/epoch" ‖ u64le(epoch))`, `epoch = ⌊timestamp_ms / (hash_rotation_seconds × 1000)⌋` of the **transaction's**
+  timestamp. `check_h2(pool_key, pool_id, body, h2, now_ms, rotation_s, tolerance)` accepts only if the transaction's
+  epoch is within `tolerance` (`auth.epoch_tolerance`, 1) of the epoch of `now_ms` **and** the HMAC verifies; so epochs
+  −1, 0, +1 pass and ±2 fail, tested at the first and last millisecond of each epoch. (The blueprint signature of
+  `check_h2` omitted the `h2` argument; it is a parameter here.)
+- **H1** = `HMAC-SHA256(session mac_key, SSZ(body))`; checked only by the direct receiver (`make_h1`, `check_h1`).
+- Tag comparisons are constant-time.
+
+## Pool key grants (task 3) [P-18, P-19]
+File `pool_key.rs`. `seal_pool_key(rng, pool_key, pool_id, recipient, recipient_enc_key)`: fresh ephemeral P-256 key E and
+12-byte nonce from the injected rng; `k = HKDF-SHA256(ECDH(E, recipient key), salt = pool_id, info = "BITMESH/v1/pool-key")`;
+ChaCha20-Poly1305 with no associated data (ciphertext is 48 bytes). `open_pool_key(ks, grant)` returns
+`BadKey` for an ephemeral key that is not a valid point (checked first, so a bad network value cannot panic the key
+store), and `Decrypt` for the wrong recipient, wrong pool id, bad nonce length or any tampering.
+`is_valid_public_key` exposes the point check.
+
+## Secure channel keys (task 3) [P-16]
+File `channel.rs` (no I/O; the handshake messages belong to the network crate, phase 4).
+- `derive_channel_keys(secret, transcript, initiator)`: HKDF-SHA256, salt = SHA-256(transcript), info `BITMESH/v1/channel`,
+  96 bytes: initiator→responder key, responder→initiator key, shared `mac` key for H1. The initiator's `send` is the
+  responder's `recv`.
+- `FrameCipher` encrypts with ChaCha20-Poly1305, nonce = 4 zero bytes ‖ u64le counter (the counter is implicit and never sent).
+  A frame that fails to decrypt (replayed, reordered, tampered) leaves the counters unchanged, so the right frame still works.
+- Each direction rekeys (`rekey(key)` = HKDF, info `BITMESH/v1/rekey`) after `channel.rekey_messages` frames and resets its counter.
+  The time-based rekey (`channel.rekey_seconds`) is `force_rekey()`, which must be called on both ends at the same point of
+  the stream; the coordinating message belongs to phase 4.
+
+Tests: `cargo test -p bitmesh-auth` (`tests/proofs.rs` 8, `tests/channel.rs` 9; 38 in the crate so far).

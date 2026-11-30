@@ -1,8 +1,12 @@
 //! BIT-Mesh authentication: key store trait, signatures, envelopes (and, in later tasks, certificates,
 //! proofs H1/H2/H3, pool key grants and the secure-channel key schedule). No I/O.
 pub mod certs;
+pub mod channel;
 pub mod envelope;
+mod kdf;
 pub mod keys;
+pub mod pool_key;
+pub mod proofs;
 pub mod sign;
 pub mod standins;
 
@@ -19,4 +23,6 @@ pub enum AuthError {
     SenderMismatch,
     #[error("bad key material")]
     BadKey,
+    #[error("decryption failed")]
+    Decrypt,
 }
