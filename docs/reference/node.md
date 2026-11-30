@@ -39,3 +39,16 @@ Not done here: H1 (network layer owns session keys), the certificate chain (`aut
 reasons 4, 5, 6, 7, 9 (ledger). `StatelessParams { max_offset_ms, rotation_s, epoch_tolerance }` come from
 `clock.max_offset_ms`, `auth.hash_rotation_seconds`, `auth.epoch_tolerance`.
 Tests: `cargo test -p bitmesh-transaction` (11 tests in `tests/check.rs`: one per reason, central and pool success, check order).
+
+## Consensus rules (`bitmesh-consensus`, Phase 2)
+
+Pure functions, no I/O; every parameter is passed in (from `config/baseline.toml` and `config/working.toml`).
+
+- `role_sizes(n, &RoleParams) -> RoleSizes {v, r, b, approvals}`: V = max(min validators, ceil(30·N/100)), R = ceil(20·N/100), B = ceil(10·N/100) kept below R, approvals A = floor(70·V/100)+1 (strictly more than 70 %). With `testbench_small`, V and R are at least 1.
+- `rank(candidates, pool_id, &Weights, &RoleParams) -> Vec<Ranked>`: four factors (reliability, processing, battery, security) min-max scaled to 0..1 (all equal gives 1.0 each), weighted [P-05]. Order of input does not matter; ties break by SHA-256(address ‖ pool_id) ascending. `eligible` means battery at or above both the stand-by and role thresholds.
+- `assign_roles(ranked, pool_id, sizes, &RttMatrix) -> Result<RoleList, ConsensusError>`: best V eligible are validators, the next up to R eligible are relayers; the relayer with the lowest (lower) median RTT reported by peers is primary (nobody measured = worst; ties keep the better rank); backups are the next relayers by rank, at most B and never all relayers. Fewer than V+1 eligible members returns `NotEnoughEligible` rather than guessing.
+- `standby(ranked, roles)`: eligible ordinary members by rank. `role_list_hash(roles)`: SHA-256 of the SSZ role list (the ballot value).
+- `Tally`: counts each validator's first valid vote only; ignores non-validators, forged votes, key/address mismatches and votes for another transaction. Approved at A yes votes, rejected once no votes exceed V−A, missing votes count as no at the deadline. The first outcome is final; later votes are still recorded.
+- `verify_vote_certificate(decision, roles, keys, approvals) -> Result<bool, ConsensusError>`: ignores non-validator and repeat votes, checks each remaining vote's transaction, pool and signature, recomputes the outcome and errors with `OutcomeMismatch` if the decision's flag disagrees.
+
+Rulings (see `docs/build-log/phase-02.md`): reliability = mean over peers' reports of success/100 × (1 − rtt/max rtt), no reports = 0; a simulated device scores as the TEE level; unknown attestation scores 0.

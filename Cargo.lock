@@ -472,6 +472,10 @@ version = "0.1.0"
 dependencies = [
  "bitmesh-auth",
  "bitmesh-contracts",
+ "ethereum_ssz",
+ "rand 0.10.4",
+ "ssz_types",
+ "thiserror",
 ]
 
 [[package]]
