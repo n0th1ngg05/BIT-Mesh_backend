@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bitmesh"
+version = "0.1.0"
+description = "BIT-Mesh central server, dashboard service and shared contracts"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy>=2",
+    "psycopg[binary]>=3",
+    "remerkleable",
+    "cramjam",
+    "cryptography",
+    "httpx",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "jsonschema"]
+
+[project.scripts]
+bitmesh-central = "central.app:main"
+bitmesh-dashboard = "dashboard.app:main"
+
+[tool.setuptools]
+packages = [
+    "central", "central.processing", "central.sync_intake", "central.revalidation", "central.review",
+    "central.records",
+    "dashboard", "dashboard.monitoring", "dashboard.controls",
+    "bitmesh_contracts",
+]
+
+[tool.setuptools.package-dir]
+"" = "."
+bitmesh_contracts = "contracts/python/bitmesh_contracts"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-p no:cacheprovider"

@@ -32,3 +32,14 @@ python -m pytest tests/test_repo_rules.py -p no:cacheprovider
 `check_deps.py` enforces the crate dependency table of master section 4, the rule that pure crates
 (`transaction`, `consensus`, `ledger`, `pool`, `whiteboard`) use no I/O crates, and rule 5
 (no bridge between Rust and Python).
+
+## Python environment (phase 1, task 2)
+```bash
+uv venv --python 3.11 $HOME/bitmesh-venv                       # once
+uv pip install --python $HOME/bitmesh-venv/bin/python -e ".[dev]"   # from app/backend
+$HOME/bitmesh-venv/bin/python -m pytest tests                  # all Python tests
+```
+`pyproject.toml` defines one project with packages `central`, `dashboard` and `bitmesh_contracts`
+(the last one lives in `contracts/python/bitmesh_contracts`). `requirements.lock` records the exact
+versions that were installed (`uv pip freeze`). The entry points `bitmesh-central` and `bitmesh-dashboard`
+are declared but their modules arrive in phases 3 and 6.
