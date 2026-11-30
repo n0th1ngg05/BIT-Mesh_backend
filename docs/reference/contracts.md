@@ -2,7 +2,8 @@
 
 Implements master blueprint sections 5 and 6 (decisions P-04, P-05, P-09, P-11, P-12, P-16 to P-20, P-26 to P-29, P-31,
 P-37, N-01; proposals live in `docs/proposals/2026-11-30-gap-proposals.md`). Rust crate `bitmesh-contracts`
-(`contracts/rust`). The Python mirror and the shared test vectors are added by phase 1 task 5.
+(`contracts/rust`) and its Python mirror `bitmesh_contracts` (`contracts/python/bitmesh_contracts`), proven equal by
+shared test vectors.
 
 ## What is where
 | File | Contents |
@@ -13,6 +14,7 @@ P-37, N-01; proposals live in `docs/proposals/2026-11-30-gap-proposals.md`). Rus
 | `src/codes.rs` | `MsgType` (codes of master 6.3) and the enumerations of master 6.4 |
 | `src/ids.rs` | `address_from_key`, `tx_id`, `pool_id`, `container_hash`, `merkle_root`, `sha256` |
 | `src/samples.rs` | Fixed sample values for every container; used by tests and by the vector generator |
+| `src/vectors.rs`, `src/bin/gen_vectors.rs` | Builds and writes `contracts/test-vectors/phase1.json` |
 
 ## Behaviour
 - Encoding is SSZ (`ethereum_ssz`), integers little-endian, hashes SHA-256. A frame is
@@ -35,8 +37,31 @@ All types implement `serde::Serialize` (byte values as `0x…` hex strings). Thi
 
 ## Tests
 ```bash
-cargo test -p bitmesh-contracts        # 15 tests in contracts/rust/tests/contracts.rs
+cargo test -p bitmesh-contracts        # 15 contract tests + 2 vector tests
 ```
 They cover round trips of every container and every message type frame, rejection of bad Snappy, version 2,
 unknown/reserved type codes, oversize payload and oversize list, `pool_id` order independence, Merkle roots of
 0, 1, 2 and 3 leaves, the `signing_bytes` prefix, address hex handling and enum conversions.
+
+## Python mirror
+`contracts/python/bitmesh_contracts`: `types.py` (byte types as remerkleable `ByteVector`, hex helpers, `ContractError`
+with `code = 1`, `decode`, `from_json`/`to_json`), `messages.py` (every container, same field order and limits),
+`envelope.py` (`Envelope`, `encode_frame`, `decode_frame`, `signing_bytes`, `message_class`), `codes.py` (`IntEnum`s),
+`ids.py` (same helper names as Rust). `decode_frame` has the same rejection rules as the Rust one.
+Python decodes the Snappy frame fully before checking its size (no streaming limit), so a service that accepts frames
+from the network must also cap the incoming message size.
+
+## Shared test vectors
+`contracts/test-vectors/phase1.json` (`{"version": 1, "cases": [...]}`) is written by Rust and read by both
+languages. Case kinds: `container` (one per container, with `input` JSON, `ssz_hex`), `frame` (one per message type,
+with `frame_hex`), `id` (address, tx id, pool id, container hash, signing bytes) and `merkle` (1 to 5 leaves).
+Hex in `input` has a `0x` prefix; `ssz_hex`, `frame_hex`, `output_hex` are plain hex. Inputs are fixed, never random.
+Regenerate after any contract change:
+```bash
+cargo run -p bitmesh-contracts --bin gen_vectors      # rewrites contracts/test-vectors/phase1.json
+cargo test -p bitmesh-contracts                        # fails if the file is stale
+python -m pytest tests/test_contracts.py tests/test_vectors_phase1.py   # 137 tests
+```
+The Python tests check that Python encodes each `input` to exactly the Rust `ssz_hex`, decodes each `frame_hex`
+and gets the same envelope and payload type, and reproduces every id and Merkle root. Only SSZ and decoding are
+compared byte for byte; Snappy output itself may differ between libraries, and both accept either.

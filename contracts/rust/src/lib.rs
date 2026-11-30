@@ -5,6 +5,7 @@ pub mod envelope;
 pub mod ids;
 pub mod messages;
 pub mod samples;
+pub mod vectors;
 pub mod types;
 
 pub use codes::*;

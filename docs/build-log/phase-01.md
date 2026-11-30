@@ -12,3 +12,6 @@ Plan: `docs/blueprints/01-foundations.md`. This file is finished when the phase 
   blueprint says only "may override any key".
 - Task 4 choices: `decode_frame` also rejects unknown or reserved `msg_type`; `Mac6` (6-byte `B6`) is an
   extra fixed type; contract types derive `serde::Serialize` for the vector generator.
+- Task 5: Python `decode_frame` decompresses fully before the size check (cramjam has no bounded read); a
+  network-facing service must cap incoming message size itself. A deliberate field-type change in the Python
+  `Vote` made 12 vector tests fail, then was reverted.
