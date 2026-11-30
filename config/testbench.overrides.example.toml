@@ -1,0 +1,14 @@
+# Example testbench overrides (master blueprint section 9.1). Copy, edit, and point BITMESH_OVERRIDES at it.
+# Read only when BITMESH_MODE=testbench; production ignores it. Shortened timings for quick demos.
+# Overrides may change any existing key; unknown keys are an error. Applied overrides are recorded with each run.
+
+[pool]
+gather_window_min_minutes = 0.5   # 30 seconds instead of 5 minutes
+probe_seconds = 10
+member_settle_seconds = 5
+
+[election]
+ballot_seconds = 5
+
+[sync]
+stable_window_seconds = 10

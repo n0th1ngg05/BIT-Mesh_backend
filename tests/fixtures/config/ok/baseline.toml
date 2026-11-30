@@ -1,0 +1,5 @@
+[roles]
+validator_percent = 30
+
+[pool]
+gather_window_min_minutes = 5

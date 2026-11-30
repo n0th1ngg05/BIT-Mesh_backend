@@ -1,0 +1,12 @@
+[pool]
+probe_seconds = 60
+min_members = 10
+
+[election]
+weight_reliability = 0.30
+
+[ledger]
+enabled = true
+
+[testbench]
+min_members = 3
