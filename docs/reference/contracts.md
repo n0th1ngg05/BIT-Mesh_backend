@@ -65,3 +65,14 @@ python -m pytest tests/test_contracts.py tests/test_vectors_phase1.py   # 137 te
 The Python tests check that Python encodes each `input` to exactly the Rust `ssz_hex`, decodes each `frame_hex`
 and gets the same envelope and payload type, and reproduces every id and Merkle root. Only SSZ and decoding are
 compared byte for byte; Snappy output itself may differ between libraries, and both accept either.
+
+## Schema documents (phase 1 task 6)
+- `contracts/schema/messages.md` – copy of master section 6, with a header saying the master wins on any difference.
+- `contracts/schema/telemetry.schema.json` – JSON Schema (draft 2020-12) for the telemetry events of master 11.3.
+  `mode` is the node state of master 8.1 (`CENTRAL` … `REINTEGRATING`); `roles` are `ordinary|validator|relayer|primary|backup`;
+  `pool_id` is `null` or `0x` + 64 hex. Only `tx_decided` has fixed extra fields (`tx_id`, `approved`, `reason`,
+  `latency_ms`, `yes`, `no`); other event kinds may carry further fields until the dashboard phase fixes them.
+- `contracts/test-vectors/telemetry-samples.json` – one valid sample per event kind (14) and three invalid ones.
+```bash
+python -m pytest tests/test_telemetry_schema.py     # 21 tests
+```

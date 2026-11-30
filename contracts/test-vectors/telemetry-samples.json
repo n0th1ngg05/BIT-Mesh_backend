@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "valid": [
+    {
+      "name": "heartbeat",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "heartbeat"
+        }
+      }
+    },
+    {
+      "name": "mode_changed",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "mode_changed",
+          "from": "PROBING",
+          "to": "GATHERING"
+        }
+      }
+    },
+    {
+      "name": "role_assigned",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "role_assigned",
+          "role": "validator"
+        }
+      }
+    },
+    {
+      "name": "election_result",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "election_result",
+          "validators": 4,
+          "relayers": 2
+        }
+      }
+    },
+    {
+      "name": "tx_decided",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "tx_decided",
+          "tx_id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "approved": true,
+          "reason": 0,
+          "latency_ms": 142.5,
+          "yes": 4,
+          "no": 0
+        }
+      }
+    },
+    {
+      "name": "vote_cast",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "vote_cast",
+          "tx_id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "approve": true
+        }
+      }
+    },
+    {
+      "name": "block_created",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "block_created",
+          "height": 3,
+          "decisions": 12
+        }
+      }
+    },
+    {
+      "name": "sync_progress",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "sync_progress",
+          "acked_height": 2
+        }
+      }
+    },
+    {
+      "name": "network_interruption",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "network_interruption"
+        }
+      }
+    },
+    {
+      "name": "network_restored",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "network_restored"
+        }
+      }
+    },
+    {
+      "name": "suspicious",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "suspicious",
+          "detail": "vote mismatch"
+        }
+      }
+    },
+    {
+      "name": "whiteboard_change",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "whiteboard_change"
+        }
+      }
+    },
+    {
+      "name": "node_joined",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "node_joined"
+        }
+      }
+    },
+    {
+      "name": "node_left",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "node_left"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "battery_pct_over_100",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 150,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "heartbeat"
+        }
+      }
+    },
+    {
+      "name": "unknown_event_kind",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "network_flood"
+        }
+      }
+    },
+    {
+      "name": "tx_decided_missing_fields",
+      "event": {
+        "node": "0xabababababababababababababababababababab",
+        "time_ms": 1700000000000,
+        "mode": "POOLED",
+        "roles": [
+          "validator"
+        ],
+        "pool_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "central_reachable": false,
+        "peers": 11,
+        "battery_pct": 83,
+        "bytes_sent": 123456,
+        "bytes_received": 654321,
+        "event": {
+          "kind": "tx_decided",
+          "tx_id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "approved": true
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitmesh.local/contracts/telemetry.schema.json",
+  "title": "BIT-Mesh telemetry event (master blueprint 11.3)",
+  "description": "One element of the JSON array sent to POST /api/telemetry. Byte counters are cumulative per node and transport. `mode` is the node state of master 8.1. Fields of an event other than its `kind` are only fixed for tx_decided; other kinds may carry extra fields.",
+  "type": "object",
+  "required": [
+    "node",
+    "time_ms",
+    "mode",
+    "roles",
+    "pool_id",
+    "central_reachable",
+    "peers",
+    "battery_pct",
+    "bytes_sent",
+    "bytes_received",
+    "event"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "node": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mode": {
+      "enum": [
+        "CENTRAL",
+        "PROBING",
+        "GATHERING",
+        "FREEZING",
+        "ELECTING",
+        "POOLED",
+        "REINTEGRATING"
+      ]
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "ordinary",
+          "validator",
+          "relayer",
+          "primary",
+          "backup"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "pool_id": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{64}$"
+        }
+      ]
+    },
+    "central_reachable": {
+      "type": "boolean"
+    },
+    "peers": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "battery_pct": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "bytes_sent": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bytes_received": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event": {
+      "$ref": "#/$defs/event"
+    }
+  },
+  "$defs": {
+    "event": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "heartbeat",
+            "mode_changed",
+            "role_assigned",
+            "election_result",
+            "tx_decided",
+            "vote_cast",
+            "block_created",
+            "sync_progress",
+            "network_interruption",
+            "network_restored",
+            "suspicious",
+            "whiteboard_change",
+            "node_joined",
+            "node_left"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "tx_decided"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "tx_id",
+              "approved",
+              "reason",
+              "latency_ms",
+              "yes",
+              "no"
+            ],
+            "properties": {
+              "tx_id": {
+                "type": "string",
+                "pattern": "^0x[0-9a-f]{64}$"
+              },
+              "approved": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 12
+              },
+              "latency_ms": {
+                "type": "number",
+                "minimum": 0
+              },
+              "yes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "no": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

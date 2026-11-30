@@ -12,7 +12,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Fields (arch.), Snappy + SSZ
 - **Open items:** 030
 - **Consult:** Farhan for communication; otherwise unassigned
-- **Status:** not started
+- **Status:** phase 1 done (Rust and Python messages, schema documents)
 
 ## `backend/contracts/test-vectors`
 - **Purpose:** Shared inputs and expected results
@@ -22,7 +22,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Rule 6
 - **Open items:** 030, 038
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 1 done (phase1.json, telemetry samples)
 
 ## `backend/config`
 - **Purpose:** Settings
@@ -32,7 +32,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** parameters.md
 - **Open items:** 001, 002
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 1 done (loading and mode switch in Python and Rust)
 
 ## `backend/node/crates/pool`
 - **Purpose:** Mode switching, pool formation, election
@@ -142,7 +142,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Rule 2, modes
 - **Open items:** 039, 040
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 1 done for configuration and mode switch; runtime wiring not started
 
 ## `backend/central/processing`
 - **Purpose:** Normal-mode transactions
