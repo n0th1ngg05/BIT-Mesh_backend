@@ -7,3 +7,7 @@ publish.workspace = true
 [dependencies]
 bitmesh-contracts = { path = "../../../contracts/rust" }
 bitmesh-auth = { path = "../auth" }
+ethereum_ssz = "0.10.4"
+
+[dev-dependencies]
+rand = "0.10.4"
