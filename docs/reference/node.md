@@ -52,3 +52,11 @@ Pure functions, no I/O; every parameter is passed in (from `config/baseline.toml
 - `verify_vote_certificate(decision, roles, keys, approvals) -> Result<bool, ConsensusError>`: ignores non-validator and repeat votes, checks each remaining vote's transaction, pool and signature, recomputes the outcome and errors with `OutcomeMismatch` if the decision's flag disagrees.
 
 Rulings (see `docs/build-log/phase-02.md`): reliability = mean over peers' reports of success/100 × (1 − rtt/max rtt), no reports = 0; a simulated device scores as the TEE level; unknown attestation scores 0.
+
+## Pool ledger (`bitmesh-ledger`, Phase 2)
+
+- `Ledger::new(LedgerParams { offline_cap })`; the cap comes from `ledger.offline_cap` [P-15, placeholder].
+- `seed(&[(Address, BalanceCertificate)])`: the certificate with the newest `issued_ms` wins; a newer certificate for a known account replaces balance and nonce and keeps session spending and the pending mark.
+- `check_vote(&SignedTx) -> Result<(), Reason>`: unknown sender or receiver (9), nonce not last_nonce + 1 (4), a transaction already pending (5), balance below amount (6), session spending plus amount over the cap (7), in that order. Changes nothing; a validator calls `reserve` after voting yes. A competing transaction while one is pending carries the same next nonce, so it fails with 5; a later nonce fails with 4 first.
+- `apply(&Decision) -> Result<ApplyOutcome, LedgerError>`: decisions are applied in `seq` order starting at 1. An older seq is `Duplicate`; a newer one is `Gap { missing_from: next_seq }` and nothing is applied. Approved: debit, credit, last_nonce, session spending, pending cleared (`Applied`). Rejected: pending cleared only (`Released`). An approved decision the state cannot honour (unknown account, wrong nonce, low balance, overflow, same account) is a `LedgerError`; nothing changes and the seq is not used. The caller must have verified the vote certificate first.
+- Session spending is not re-checked at apply time: the cap was voted on.

@@ -9,3 +9,7 @@ bitmesh-contracts = { path = "../../../contracts/rust" }
 bitmesh-auth = { path = "../auth" }
 bitmesh-transaction = { path = "../transaction" }
 bitmesh-consensus = { path = "../consensus" }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+ssz_types = "0.14.1"
