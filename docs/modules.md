@@ -152,7 +152,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 1.1
 - **Open items:** 027-029
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 3 done: server, WebSocket, enrolment, certificates, normal-mode transactions; settlement of pool results not started (phase 5)
 
 ## `backend/central/sync_intake`
 - **Purpose:** Receiving pool data
@@ -192,7 +192,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 7.5, audit
 - **Open items:** 022
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 3 done: eight tables, repository, key manager, read and admin API; tests need PostgreSQL (tools/with-postgres.sh)
 
 ## `backend/dashboard/monitoring`
 - **Purpose:** Dashboard views (service)

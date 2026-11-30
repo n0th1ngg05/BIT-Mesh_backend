@@ -87,3 +87,16 @@ Built and tested (`tests/central/test_transactions.py`, 13 tests, plus one WebSo
 - `handle_central_tx(conn, submit, now_ms) -> CentralTxReceipt`. The sender's device must be known, unrevoked and unexpired and have an account (else `unauthorised`). Receipt reasons, first failure wins: 1 h3 does not verify against the device's signing key; 9 receiver unknown; 10 sender pool-locked; 4 nonce is not last_nonce + 1; 6 balance below amount; 12 amount zero; 11 sender is receiver. Both account rows are locked `FOR UPDATE` in address order, so a concurrent double submit gives one success and one `bad_nonce`, and opposite transfers do not deadlock. On success the sender's balance and nonce and the receiver's balance change, a `transactions` row is stored (source `central`, status `settled`) and an audit row of kind `central_tx` is written. Every receipt carries a fresh balance certificate for the sender, also after a rejection (balances unchanged). The `h2` field is not checked centrally (it is a pool proof).
 - `handle_balance_request(conn, requester, request, now_ms) -> BalanceCertResponse`: own address only (else `unauthorised`); unknown account is `malformed`. Decisions not in the master are in OPEN-050.
 - WebSocket types 29 (`BalanceCertRequest`) and 31 (`CentralTxSubmit`) are registered and answered with 30 and 32.
+
+## Read and admin API (`central/records/api.py`)
+
+Built and tested (`tests/central/test_api.py`, 6 tests). All routes need `Authorization: Bearer <BITMESH_CENTRAL_ADMIN_TOKEN>` (missing or wrong → 401).
+
+| Route | Answer |
+|---|---|
+| `GET /api/accounts/{address}` | `{address, balance, last_nonce, pool_locked_pool_id}`; 404 unknown, 422 if the address is not `0x` + 40 hex digits |
+| `GET /api/transactions`, `/api/pools`, `/api/reviews`, `/api/audit` | newest first, `limit` 1–200 (default 50), `before` cursor (`created_ms` for transactions, `formed_ms` for pools, `id` for reviews and audit); bytes and addresses are `0x` hex |
+| `POST /api/reviews/{id}/decision` `{action: approved|rejected|held, notes, operator}` | records the decision and an audit row of kind `review_decision`; 404 unknown, 409 already decided (OPEN-051) |
+| `POST /admin/credit` `{address, amount}` | testbench only (production 403 `{"code":5}`); adds `amount` (1 … 2^64−1) to an existing account (404 if unknown), audit kind `credit`; returns the new balance |
+
+`/api/pools` and `/api/reviews` stay empty until phase 5 fills them. Known limit: the cursors on `created_ms` and `formed_ms` can skip rows that share a millisecond.

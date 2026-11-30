@@ -19,6 +19,7 @@ from bitmesh_contracts.config import Config, ConfigError, Mode, load_config, rea
 from central.processing import ws
 from central.processing.enrolment import EnrolmentService
 from central.processing.transactions import TransactionService
+from central.records.api import build_router
 from central.records.keys import KeyManager
 from central.records.repo import Records
 
@@ -67,6 +68,7 @@ def create_app(config: Config, mode: Mode, records: Records, keys: KeyManager, e
     async def websocket_endpoint(websocket: WebSocket) -> None:
         await ws.serve(websocket, services, handler_table, engine, clock)
 
+    app.include_router(build_router(records, engine, mode, admin_token, clock))
     return app
 
 
