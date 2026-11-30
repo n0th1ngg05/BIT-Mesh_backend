@@ -1,12 +1,12 @@
 # BIT-Mesh: Project Structure Design
 
-Status: **Draft, awaiting 's approval** | Date: 2026-11-26
+Status: **Approved by Humza (developer) on 2026-11-30** | Date: 2026-11-26
 
 ## 1. Intent
 Fix a map of BIT-Mesh before code is written, so every file has a known place, changes are planned,
-and  (builds the whole codebase) stays in step with teammates who each cover their own area.
+and Humza (developer), who builds the whole codebase, stays in step with teammates who each cover their own area.
 
-**Goals:** one core codebase that also serves as the test bench, switched by an environment variable ();
+**Goals:** one core codebase that also serves as the test bench, switched by an environment variable (Humza, developer);
 modular layout; clear module responsibilities and dependency rules; confirmed and open items
 kept apart; a README that explains where things go.
 **Non-goals:** writing product code; resolving open items; designing the user-facing mobile app.
@@ -16,16 +16,16 @@ settings or results get mistaken for the real design.
 ## 2. Constraints
 - Baseline: the two documents in `Decisions Based DOCS`. Their open items and discrepancies stay open.
 - Backend code goes in `app/backend`, frontend code in `app/frontend`.
-- All project documents go in `app/backend/docs` ().
-- Exactly two READMEs: one in `app/backend`, one in `app/frontend` ().
-- Languages: Python + Rust (confirmed by , 2026-11-26).
+- All project documents go in `app/backend/docs` (Humza, developer).
+- Exactly two READMEs: one in `app/backend`, one in `app/frontend` (Humza, developer).
+- Languages: Python + Rust (confirmed by Humza (developer), 2026-11-26).
 - The frontend is the monitoring and research dashboard only.
 - No new technology or design change without team approval.
 
 ## 3. Approaches
 | Approach | Benefit | Cost |
 |---|---|---|
-| **A. Split by running component (picked by )** | One main language per running part | Shared messages and transaction rules must be kept matching |
+| **A. Split by running component (picked by Humza, developer)** | One main language per running part | Shared messages and transaction rules must be kept matching |
 | B. Python leads, Rust for selected parts | Quicker early experiments | Moving boundary; needs a connecting tool; may be harder on phones |
 | C. Rust leads | Node and central server share rules | Central server changes likely slower |
 
@@ -38,7 +38,7 @@ Everything below the top-level choice of A is **Claude's proposal**, approved on
 app/
 ├── backend/
 │   ├── README.md         start here: overview, map, "where does my change go?"
-│   ├── docs/             all project documents, including those covering the frontend ()
+│   ├── docs/             all project documents, including those covering the frontend (Humza, developer)
 │   │   ├── architecture.md    confirmed behaviour, flows, access rules, dependency rules
 │   │   ├── modules.md         reference for every module, backend and frontend
 │   │   ├── parameters.md      agreed values and their source
@@ -95,7 +95,7 @@ module's code starts. The WebSocket is listed because the team chose it for reco
 6. Rules implemented in both languages must pass the same test vectors.
 
 ## 6. Test mode
-There is no separate test bench module ('s decision). The team's "set up a test bench" is met by
+There is no separate test bench module (decided by Humza, developer). The team's "set up a test bench" is met by
 running this same system in test mode.
 
 **Switch (name and values are Claude's proposal):** `BITMESH_MODE=production|testbench`, read at startup by

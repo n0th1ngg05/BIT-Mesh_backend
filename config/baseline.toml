@@ -1,0 +1,32 @@
+# BIT-Mesh agreed baseline values. Must match backend/docs/parameters.md.
+# Change only through backend/docs/change-process.md. Test-mode overrides never go in this file.
+
+[roles]
+validator_percent = 30
+relayer_percent = 20                 # who holds the whiteboard is disputed: OPEN-002
+validator_rotation = false
+
+[consensus]
+approval_must_exceed_percent = 70    # strictly more than; weighting is OPEN-006
+
+[pool]
+gather_window_min_minutes = 5
+gather_window_max_minutes = 10
+production_max_nodes = 50
+
+[sync]
+window_min_minutes = 5
+window_max_minutes = 10
+
+[auth]
+hash_rotation_seconds = 60
+
+[performance]
+target_latency_ms = 200
+max_bandwidth_mbps = 10
+
+[device_minimum]
+ram_gb = 4
+storage_lower_mb = 200               # recorded as the range 200-250 MB
+storage_upper_mb = 250
+hardware_security_required = true

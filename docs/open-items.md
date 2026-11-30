@@ -1,0 +1,78 @@
+# Open Items
+
+Nothing here may be filled in by code or assumption. To close an item, follow `change-process.md`.
+
+## Discrepancies and ambiguities
+| ID | Item |
+|---|---|
+| OPEN-001 | Validator share: an old matrix note says 25%. Both baseline documents read the current decision as 30%; the old note still needs reconciling. |
+| OPEN-002 | Whiteboard holders: 20% relayers, or one voted primary plus 10% keeping the same record? Relationship unstated. |
+| OPEN-003 | Whiteboard data: summary entries only, or access to complete transaction details? |
+| OPEN-004 | Backup whiteboards counting votes: proposed only ("maybe"). |
+| OPEN-006 | Four factors (processing power, battery, reliability, security): used for validator selection, vote weight, or both? The transcript question was mainly about voting. Is the 70% a headcount or weighted? |
+
+## Pool and roles
+| ID | Item |
+|---|---|
+| OPEN-005 | Election/selection algorithm, scoring formula and factor weights. |
+| OPEN-007 | Rounding of role shares and thresholds for uneven pool sizes. |
+| OPEN-008 | Role of the remaining 50% of nodes. |
+| OPEN-009 | Number of nodes (n) needed to form a pool; waiting period before pinging. |
+| OPEN-010 | Overall node-to-node interaction and information-transmission algorithm. |
+| OPEN-011 | Synchronisation between whiteboard copies. |
+
+## Blockchain, transactions and consensus
+| ID | Item |
+|---|---|
+| OPEN-012 | Block structure and formation; mapping of Ethereum/Bitcoin reference parts. |
+| OPEN-013 | Transaction ordering. |
+| OPEN-014 | Block-level finality and formal finality of intermediate states. |
+| OPEN-015 | Double-spend prevention across disconnected partitions. |
+| OPEN-025 | Balance updates after approval, copy consistency, and fund reservation inside one pool. |
+| OPEN-026 | Vote timeouts; loss of a validator or whiteboard; what the threshold is then counted against. |
+| OPEN-027 | Transaction processing in normal (central) mode. |
+| OPEN-028 | Account creation and opening balances. |
+| OPEN-029 | Account identity: IP address, key, or something else. |
+
+## Networking and security
+| ID | Item |
+|---|---|
+| OPEN-016 | Which parts of RLPx and BIP324 are used; handshake and routing details; fit with libp2p, QUIC and TCP. |
+| OPEN-030 | Message formats and schemas (including SSZ layouts and Snappy settings). |
+| OPEN-017 | 3-way hashing: equations, key allocation, mapping to three keys, reconstruction. Technical concern raised by Claude: hashes are one-way, so "decrypting" their output does not work as described. |
+| OPEN-018 | What the rotating hash and HMAC cover; how ChaCha20 is applied. |
+| OPEN-019 | Device-to-device encryption, key exchange, provisioning, key rotation, platform key handling. |
+| OPEN-020 | Sender hardware identity verification, attestation, integrity during transmission; exact use of hardware security per platform. |
+
+## Raised in the decision matrix, no recorded decision
+| ID | Item |
+|---|---|
+| OPEN-031 | Clock synchronisation and drift tolerance (affects the 60-second hash). |
+| OPEN-032 | First-time trust setup for a new node. |
+| OPEN-033 | Fake-node (Sybil) resistance. |
+| OPEN-034 | Security threat model: what is in and out of scope. |
+
+## Hardware, storage and software
+| ID | Item |
+|---|---|
+| OPEN-021 | Hardware acceleration; CPU and battery minimums. |
+| OPEN-022 | Storage engine for phones, validators, whiteboards and central server. |
+| OPEN-023 | Roles of Swift, Flutter, Kotlin and C; meaning of the "one central software" decision. (Python/Rust split: see decision 0001.) |
+| OPEN-035 | ESP32 relay firmware language, and how LoRa links carry the chosen network stack. |
+| OPEN-036 | Dashboard frontend framework, service interface and access rules. |
+
+## Synchronisation, performance and test mode
+| ID | Item |
+|---|---|
+| OPEN-037 | Connection strength/reliability thresholds; sync batching, order, retries, partial failure. |
+| OPEN-024 | Throughput (TPS) target: left as "depends". |
+| OPEN-038 | Test cases, measurements, acceptance procedure, test hardware, result storage. |
+| OPEN-039 | How multiple nodes are launched for a test run. |
+| OPEN-040 | How the dashboard and test mode observe or control nodes, including without central connectivity. |
+| OPEN-041 | Whether network interruptions/reconnections may be shown live or kept in test results (they are excluded from audit logging). |
+
+## Team notes outside the baseline (not decisions)
+| ID | Item |
+|---|---|
+| OPEN-042 | Matrix notes absent from both baseline documents: "Neural Networks Based Mesh - Done", bit-switching, "break and reconstruct", transformer LLM, BitTorrent for large files, BFT consensus. Dropped or missed? |
+| OPEN-043 | Mizan's notes describe a different design (provisional local commit, delta sync, automatic reversal, SQLite/JSON, Raspberry Pi, FLRC). Prameya's notes propose BFT with a two-thirds quorum. Neither is adopted. |
