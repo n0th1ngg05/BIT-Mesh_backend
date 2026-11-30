@@ -43,3 +43,15 @@ $HOME/bitmesh-venv/bin/python -m pytest tests                  # all Python test
 (the last one lives in `contracts/python/bitmesh_contracts`). `requirements.lock` records the exact
 versions that were installed (`uv pip freeze`). The entry points `bitmesh-central` and `bitmesh-dashboard`
 are declared but their modules arrive in phases 3 and 6.
+
+## PostgreSQL for the central server (phase 3)
+The central server and its tests need PostgreSQL 15 or newer (19.0 was used; installed from conda-forge into the build
+environment, `initdb`, `pg_ctl` and `psql` on `PATH`). `tools/with-postgres.sh <command>` starts a throwaway local server
+(data in `~/bitmesh-pg`, port 5433, socket in `/tmp/bitmesh-pgsock`; override with `BITMESH_PG_DATA`, `BITMESH_PG_PORT`,
+`BITMESH_PG_SOCK`), creates the database `bitmesh_test`, sets `BITMESH_TEST_DB_URL=postgresql+psycopg://bitmesh@127.0.0.1:5433/bitmesh_test`,
+runs the command and stops the server again:
+```bash
+tools/with-postgres.sh python -m pytest tests          # the whole Python suite, including tests/central
+```
+Use your own server instead by setting `BITMESH_TEST_DB_URL` yourself. The local server uses trust authentication and listens
+on 127.0.0.1 only; it is for development.
