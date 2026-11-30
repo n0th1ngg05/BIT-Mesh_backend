@@ -1,0 +1,9 @@
+[package]
+name = "bitmesh-transaction"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bitmesh-contracts = { path = "../../../contracts/rust" }
+bitmesh-auth = { path = "../auth" }

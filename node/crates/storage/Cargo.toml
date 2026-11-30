@@ -1,0 +1,8 @@
+[package]
+name = "bitmesh-storage"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bitmesh-contracts = { path = "../../../contracts/rust" }

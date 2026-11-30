@@ -1,0 +1,11 @@
+[package]
+name = "bitmesh-whiteboard"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bitmesh-contracts = { path = "../../../contracts/rust" }
+bitmesh-auth = { path = "../auth" }
+bitmesh-consensus = { path = "../consensus" }
+bitmesh-ledger = { path = "../ledger" }

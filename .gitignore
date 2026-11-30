@@ -1,0 +1,8 @@
+target/
+runs/
+data/
+__pycache__/
+.venv/
+*.db
+*.egg-info/
+.pytest_cache/

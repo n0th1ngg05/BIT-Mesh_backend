@@ -1,0 +1,26 @@
+[package]
+name = "bitmesh-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bitmesh-contracts = { path = "../../../contracts/rust" }
+bitmesh-auth = { path = "../auth" }
+bitmesh-transaction = { path = "../transaction" }
+bitmesh-consensus = { path = "../consensus" }
+bitmesh-ledger = { path = "../ledger" }
+bitmesh-pool = { path = "../pool" }
+bitmesh-whiteboard = { path = "../whiteboard" }
+bitmesh-storage = { path = "../storage" }
+bitmesh-network = { path = "../network" }
+bitmesh-sync = { path = "../sync" }
+bitmesh-audit = { path = "../audit" }
+
+[lib]
+name = "bitmesh_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bitmesh-node"
+path = "src/main.rs"

@@ -1,0 +1,9 @@
+[package]
+name = "bitmesh-pool"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bitmesh-contracts = { path = "../../../contracts/rust" }
+bitmesh-consensus = { path = "../consensus" }

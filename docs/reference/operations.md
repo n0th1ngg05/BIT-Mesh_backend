@@ -1,0 +1,34 @@
+# Operations
+
+How to install what BIT-Mesh needs, build it and run its checks. Updated after each task; only things
+that have been run are listed. Run every command from `app/backend` unless stated.
+
+## Prerequisites (as used for the build; Linux)
+| Tool | Version used | Needed for |
+|---|---|---|
+| Rust (stable, `rust-toolchain.toml`) | 1.100 | node crates and contracts |
+| Python | 3.11+ (3.11.18 used) | central, dashboard, contracts, tests |
+| PostgreSQL | 15+ (19.0 used) | central server (phase 3) |
+| Node.js | 20+ (22 used) | frontend (phase 6) |
+
+The build machine reached `static.rust-lang.org` neither through `rustup` nor directly, so Rust and PostgreSQL
+were installed from conda-forge with micromamba into an environment outside the project folder
+(`$HOME/bitmesh-env`). Python 3.11 came from `uv venv --python 3.11 $HOME/bitmesh-venv`. Any other way of
+getting the same versions works.
+
+## Keep build output out of OneDrive
+```bash
+export PATH=$HOME/bitmesh-env/bin:$PATH
+export CARGO_TARGET_DIR=$HOME/bitmesh-target      # Rust build output
+# Python virtual environment lives at $HOME/bitmesh-venv
+```
+
+## Build and check (phase 1, task 1)
+```bash
+cargo build --workspace                       # builds all crate skeletons
+python tools/check_deps.py                    # prints "check_deps: ok" or each violation (exit 1)
+python -m pytest tests/test_repo_rules.py -p no:cacheprovider
+```
+`check_deps.py` enforces the crate dependency table of master section 4, the rule that pure crates
+(`transaction`, `consensus`, `ledger`, `pool`, `whiteboard`) use no I/O crates, and rule 5
+(no bridge between Rust and Python).

@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = [
+    "contracts/rust",
+    "node/crates/auth",
+    "node/crates/transaction",
+    "node/crates/consensus",
+    "node/crates/ledger",
+    "node/crates/pool",
+    "node/crates/whiteboard",
+    "node/crates/storage",
+    "node/crates/network",
+    "node/crates/sync",
+    "node/crates/audit",
+    "node/crates/app",
+]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+publish = false
