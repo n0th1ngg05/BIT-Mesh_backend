@@ -22,3 +22,8 @@ the dependencies master section 4 allows; behaviour arrives in the phases named 
 
 `bitmesh-ffi` is added in phase 8. The binary `bitmesh-node` currently does nothing and exits 0.
 Tests: `python -m pytest tests/test_repo_rules.py` checks the dependency table (see [operations.md](operations.md)).
+
+## `bitmesh-auth` (phase 2, in progress)
+Modules `keys`, `sign`, `envelope`, `standins`; see [security.md](security.md). Dependencies on crates:
+`p256`, `sha2`, `hkdf`, `hmac`, `chacha20poly1305`, `x25519-dalek`, `rand`, `ethereum_ssz`, `thiserror`.
+The trait for the random source is `rand::Rng` (the name `RngCore` in the blueprint is called `Rng` in rand 0.10).
