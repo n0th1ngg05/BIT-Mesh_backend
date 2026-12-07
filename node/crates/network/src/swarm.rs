@@ -54,6 +54,10 @@ pub(crate) struct Shared {
     pub subscribers: Subscribers,
     pub listen: Mutex<Vec<Multiaddr>>,
     pub peers: RwLock<HashMap<Address, PeerId>>,
+    /// Relay ids registered for peers (from directory entries `/bitmesh-relay/<id>`), and the peers currently reached through the relay.
+    pub relay_routes: RwLock<HashMap<Address, u16>>,
+    pub via_relay: RwLock<std::collections::HashSet<Address>>,
+    pub relay: RwLock<Option<Arc<crate::relay::RelayTransport>>>,
     pub sent: AtomicU64,
     pub received: AtomicU64,
     pub dropped: AtomicU64,
@@ -69,7 +73,7 @@ impl Shared {
         });
     }
 
-    fn error_envelope(&self, code: ErrorCode, detail: &str) -> Envelope {
+    pub(crate) fn error_envelope(&self, code: ErrorCode, detail: &str) -> Envelope {
         let msg = ErrorMsg { code: code.code(), detail: bitmesh_contracts::ByteList::new(detail.as_bytes().to_vec()).unwrap_or_else(|_| bitmesh_contracts::ByteList::empty()) };
         seal_envelope(self.ks.as_ref(), MsgType::ErrorMsg, self.clock.now_ms(), msg.as_ssz_bytes())
     }
@@ -95,7 +99,7 @@ pub(crate) fn plain_body_single(env: &Envelope) -> Vec<u8> {
 }
 
 /// What the swarm task does with one inbound request.
-enum Inbound {
+pub(crate) enum Inbound {
     Reply(Vec<u8>),
     Deliver { from: Address, env: Envelope, session: Arc<Session> },
 }
@@ -105,7 +109,7 @@ fn drop_with(shared: &Shared, reply: Vec<u8>) -> Inbound {
     Inbound::Reply(reply)
 }
 
-fn handle_request(shared: &Shared, peer: PeerId, body: &[u8]) -> Inbound {
+pub(crate) fn handle_request(shared: &Shared, peer: PeerId, body: &[u8]) -> Inbound {
     let now = shared.clock.now_ms();
     let Some((&kind, rest)) = body.split_first() else { return drop_with(shared, shared.plain_error(ErrorCode::Malformed, "empty")) };
     match kind {
@@ -170,7 +174,9 @@ fn handle_hello(shared: &Shared, peer: PeerId, env: &Envelope) -> Vec<u8> {
             let Ok(secret) = p.eph.agree(&p.initiator_eph) else { return refuse("bad key") };
             let keys = derive_channel_keys(secret, &transcript, false);
             shared.sessions.install(Session::from_keys(initiator, peer, keys, shared.rekey_messages, shared.rekey_seconds, now));
-            shared.peers.write().expect("peers lock").insert(initiator, peer);
+            if crate::route::relay_id_of(&peer).is_none() {
+                shared.peers.write().expect("peers lock").insert(initiator, peer); // a relay peer has no libp2p address to dial
+            }
             return plain_body(&[]);
         }
     }

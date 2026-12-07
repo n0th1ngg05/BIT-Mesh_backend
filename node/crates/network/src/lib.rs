@@ -9,6 +9,7 @@ pub mod mem;
 pub mod relay;
 mod codec;
 mod events;
+mod route;
 mod swarm;
 pub mod topics;
 mod validate;
@@ -79,6 +80,9 @@ impl Libp2pNetwork {
             subscribers: Arc::new(Mutex::new(vec![event_tx])),
             listen: Mutex::new(Vec::new()),
             peers: RwLock::new(Default::default()),
+            relay_routes: Default::default(),
+            via_relay: Default::default(),
+            relay: RwLock::new(None),
             sent: Default::default(),
             received: Default::default(),
             dropped: Default::default(),
@@ -117,6 +121,7 @@ impl Libp2pNetwork {
     /// Remembers where `address` can be reached (from a verified `CapabilityReport` or `DirectoryResult`).
     pub fn register_peer(&self, address: Address, peer_id: PeerId, addrs: Vec<Multiaddr>) {
         self.shared.peers.write().expect("peers lock").insert(address, peer_id);
+        self.shared.via_relay.write().expect("relay lock").remove(&address); // fresh IP information: try the IP route again
         for addr in addrs {
             let _ = self.cmd.send(Command::AddAddress(peer_id, addr));
         }
@@ -131,6 +136,42 @@ impl Libp2pNetwork {
         &self.shared.keys
     }
 
+    /// Attaches the relay link: peers with a registered relay id that cannot be reached over IP are reached through it.
+    /// Requests that arrive over the relay are answered by the same code as requests over libp2p.
+    pub fn attach_relay(&self, transport: Arc<relay::RelayTransport>) {
+        route::attach(&self.shared, transport);
+    }
+
+    /// Remembers the relay that reaches `address` (the `/bitmesh-relay/<id>` entry of a directory result).
+    pub fn register_relay(&self, address: Address, relay_id: u16) {
+        self.shared.relay_routes.write().expect("relay lock").insert(address, relay_id);
+    }
+
+    /// Splits a directory entry list into libp2p addresses and relay ids, registering both for `address`.
+    pub fn register_directory_entries(&self, address: Address, peer_id: PeerId, entries: &[String]) {
+        let mut addrs = Vec::new();
+        for e in entries {
+            match route::parse_relay_entry(e) {
+                Some(id) => self.register_relay(address, id),
+                None => {
+                    if let Ok(a) = e.parse::<Multiaddr>() {
+                        addrs.push(a);
+                    }
+                }
+            }
+        }
+        self.register_peer(address, peer_id, addrs);
+    }
+
+    /// True while requests to `address` go through the relay.
+    pub fn uses_relay(&self, address: &Address) -> bool {
+        route::peer_for(&self.shared, address).is_some_and(|p| route::relay_id_of(&p).is_some())
+    }
+
+    pub fn relay_stats(&self) -> Option<relay::RelayStats> {
+        self.shared.relay.read().expect("relay lock").as_ref().map(|t| t.stats())
+    }
+
     pub fn stats(&self) -> NetStats {
         NetStats {
             bytes_sent: self.shared.sent.load(Ordering::Relaxed),
@@ -140,11 +181,14 @@ impl Libp2pNetwork {
     }
 
     fn peer_of(&self, to: &Address) -> Result<PeerId, NetError> {
-        self.shared.peers.read().expect("peers lock").get(to).copied().ok_or_else(|| NetError::Unreachable(format!("no known peer for {to:?}")))
+        route::peer_for(&self.shared, to).ok_or_else(|| NetError::Unreachable(format!("no known peer for {to:?}")))
     }
 
     /// Sends one raw request-response body and returns the raw reply body.
     async fn exchange(&self, peer: PeerId, bytes: Vec<u8>) -> Result<Vec<u8>, NetError> {
+        if let Some(relay_id) = route::relay_id_of(&peer) {
+            return route::exchange_relay(&self.shared, relay_id, &bytes).await;
+        }
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.cmd.send(Command::Request { peer, bytes, tx }).map_err(|_| NetError::Closed)?;
         match tokio::time::timeout(self.shared.request_timeout, rx).await {
@@ -239,6 +283,25 @@ impl Libp2pNetwork {
     }
 
     async fn round_trip(&self, to: &Address, env: Envelope) -> Result<Vec<Envelope>, NetError> {
+        let first = self.round_trip_once(to, env.clone()).await;
+        match first {
+            // No IP path worked: switch this peer to the relay (if one is registered and the message type is carried) and start a fresh channel there.
+            Err(NetError::Unreachable(_) | NetError::Timeout | NetError::Closed) if route::can_fall_back(&self.shared, to, &env) => {
+                route::switch_to_relay(&self.shared, to);
+                self.round_trip_once(to, env).await
+            }
+            other => other,
+        }
+    }
+
+    async fn round_trip_once(&self, to: &Address, env: Envelope) -> Result<Vec<Envelope>, NetError> {
+        if let Some(peer) = route::peer_for(&self.shared, to).filter(|p| route::relay_id_of(p).is_some()) {
+            let _ = peer;
+            match env.msg_type() {
+                Ok(t) if relay::carried(t) => {}
+                _ => return Err(NetError::Refused("this message type is not carried over the relay".into())),
+            }
+        }
         let lock = self.serial_lock(to); // one request at a time per peer: the cipher counters count frames in order
         let _guard = lock.lock().await;
         let sh = &self.shared;
