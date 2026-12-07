@@ -125,6 +125,19 @@ class DashboardApi:
 
 
 # ---------- the runner ----------
+def _plan(steps: list[dict]) -> list[tuple[int, dict]]:
+    """Steps in the order they run: between two `wait_for` steps they run in `at_s` order (ties keep the file order); a `wait_for` runs after
+    the steps listed before it, and `at_s` of the steps after it counts from the moment it finished [OPEN-097]."""
+    out, stretch = [], []
+    for index, step in enumerate(steps):
+        if step["action"] == "wait_for":
+            out += sorted(stretch, key=lambda p: p[1]["at_s"]) + [(index, step)]
+            stretch = []
+        else:
+            stretch.append((index, step))
+    return out + sorted(stretch, key=lambda p: p[1]["at_s"])
+
+
 @dataclass
 class ScenarioResult:
     run_id: str
@@ -149,21 +162,23 @@ class ScenarioRunner:
         sc = load_scenario(scenario)
         self._check_setup(sc)
         run_id = self.api.start_run(sc["name"] if label is None else label)["id"]
-        folder = self.run_dir / run_id
+        folder = self._folder = self.run_dir / run_id
         warnings = self._override_warnings(sc, folder)
-        steps = sorted(sc["steps"], key=lambda s: s["at_s"])
+        plan = _plan(sc["steps"])
         done, status, reason = 0, "complete", ""
-        started = self.clock()
+        anchor = self.clock()
         try:
-            for i, step in enumerate(steps):
-                self._until(started + step["at_s"])
+            for index, step in plan:
+                self._until(anchor + step["at_s"])
                 try:
                     self._execute(step, sc)
                 except ApiProblem as exc:
-                    raise ApiProblem(exc.status, f"step {i} ({step['action']}) failed: {exc.detail}") from exc
+                    raise ApiProblem(exc.status, f"step {index} ({step['action']}) failed: {exc.detail}") from exc
                 except WaitTimeout as exc:
-                    raise WaitTimeout(f"step {i} (wait_for): {exc}") from exc
+                    raise WaitTimeout(f"step {index} (wait_for): {exc}") from exc
                 done += 1
+                if step["action"] == "wait_for":
+                    anchor = self.clock()  # the steps after a wait are timed from its end [OPEN-097]
         except (ApiProblem, WaitTimeout) as exc:
             status, reason = "incomplete", str(exc)
         except KeyboardInterrupt:
@@ -171,7 +186,7 @@ class ScenarioRunner:
         self._finish(sc, run_id, folder)
         metrics = self._metrics(folder, warnings)
         expectations = _check_expectations(sc.get("expect", {}), metrics)
-        result = ScenarioResult(run_id, status, reason, done, len(steps), expectations, warnings)
+        result = ScenarioResult(run_id, status, reason, done, len(sc["steps"]), expectations, warnings)
         result.report_path = folder / "report.md"
         result.report_path.write_text(_report(sc, result, metrics))
         return result
@@ -216,10 +231,41 @@ class ScenarioRunner:
         elif action in ("kill_node", "restore_node"):
             doc = self.api.conditions()
             offline = set(doc.get("offline_nodes", []))
-            offline = offline | {a["node"]} if action == "kill_node" else offline - {a["node"]}
+            if action == "kill_node":
+                offline |= set(self._victims(a, offline))
+            elif a.get("role") == "all":
+                offline = set()
+            else:
+                offline -= {a["node"]}
             self.api.put_conditions({**doc, "offline_nodes": sorted(offline)})
         elif action == "wait_for":
             self._wait_for(a)
+
+    def _victims(self, a: dict, offline: set[int]) -> list[int]:
+        """Node indexes to take offline: the named index, the primary of the active pool, or enough validators of it that `percent` of them
+        are offline in all (rounded down, so never more than asked; the lowest indexes first) [OPEN-098]."""
+        if "node" in a:
+            return [a["node"]]
+        pools = [p for p in self.api.pools() if p["active"]]
+        if not pools:
+            raise ApiProblem(0, f"no active pool to take the {a['role']} from")
+        pool = max(pools, key=lambda p: p.get("size", 0))
+        index = self._index_of_address()
+        if a["role"] == "primary":
+            if not pool.get("primary"):
+                raise ApiProblem(0, "the active pool has no primary yet")
+            return [index[pool["primary"]]]
+        validators = sorted(index[v] for v in pool["validators"])
+        wanted = int(len(validators) * a["percent"] / 100)
+        already = sum(1 for v in validators if v in offline)
+        return [v for v in validators if v not in offline][: max(0, wanted - already)]
+
+    def _index_of_address(self) -> dict[str, int]:
+        try:
+            nodes = json.loads((self._folder / "launcher.json").read_text())["nodes"]
+        except (OSError, ValueError, KeyError) as exc:
+            raise ApiProblem(0, f"launcher.json of the run is needed to find node indexes: {exc}") from exc
+        return {n["address"]: n["index"] for n in nodes}
 
     def _wait_for(self, a: dict) -> None:
         condition, poll = a["condition"], a.get("poll_s", DEFAULT_POLL_S)
@@ -310,6 +356,8 @@ def _report(sc: dict, r: ScenarioResult, m) -> str:
         win = f"window {_secs(sy['window_min_ms'])} to {_secs(sy['window_max_ms'])}" if sy else "no data"
         L.append(f"| Sync time (longest) | {_secs(sy and sy['max_ms'])} | {win} |")
         L.append(f"| Bandwidth peak total / mean total | {_num(bw and bw['total']['peak_mbps'], ' Mbps', 2)} / {_num(bw and bw['total']['mean_mbps'], ' Mbps', 2)} | {_num(bw and bw['target_mbps'], ' Mbps')} |")
+        dec = "no data" if m.decisions is None else "%d approved, %d rejected" % (m.decisions["approved"], m.decisions["rejected"])
+        L.append(f"| Decisions | {dec} | |")
         names = {str(int(x)): x.name.lower() for x in Reason}
         rej = "no data" if m.rejections is None else (", ".join(f"{names.get(k, k)}: {v}" for k, v in sorted(m.rejections.items())) or "none")
         L.append(f"| Rejections by reason | {rej} | |")

@@ -58,7 +58,7 @@ def test_missing_folder_or_run_json_is_an_error(tmp_path):
 
 def test_empty_run_gives_no_data_everywhere_not_zero(tmp_path):
     m = compute(make_run(tmp_path)).to_dict()
-    for key in ("latency", "throughput", "pool_formation_ms", "failover_ms", "validator_replacement_ms", "sync", "bandwidth", "rejections", "interruptions", "settlement"):
+    for key in ("latency", "throughput", "pool_formation_ms", "failover_ms", "validator_replacement_ms", "sync", "bandwidth", "decisions", "rejections", "interruptions", "settlement"):
         assert m[key] is None, key
     assert m["run_open"] is False and m["overrides_applied"] == {"gathering": 20}
 
@@ -170,6 +170,15 @@ def test_rejections_by_reason_code(tmp_path):
     events = [decided(1, 1000, 1, approved=False, reason=4), decided(1, 2000, 2, approved=False, reason=4), decided(1, 3000, 3, approved=False, reason=2),
               decided(1, 4000, 4, approved=True)]
     assert compute(make_run(tmp_path, events)).rejections == {"4": 2, "2": 1}
+
+
+def test_decisions_count_approved_and_rejected_once_per_transaction(tmp_path):
+    events = [decided(1, 1000, 1), decided(1, 2000, 2), decided(2, 2100, 2, approved=False, reason=6), decided(1, 3000, 3, approved=False, reason=6)]
+    assert compute(make_run(tmp_path, events)).decisions == {"approved": 2, "rejected": 1}
+
+
+def test_decisions_without_any_decided_transaction_is_no_data(tmp_path):
+    assert compute(make_run(tmp_path)).decisions is None
 
 
 def test_rejections_with_only_approvals_is_an_empty_count_not_no_data(tmp_path):

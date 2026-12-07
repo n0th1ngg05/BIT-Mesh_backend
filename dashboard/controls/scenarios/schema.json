@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bitmesh.local/dashboard/scenario.schema.json",
   "title": "BIT-Mesh evaluation scenario (plan 07-evaluation task 2)",
-  "description": "A scenario is data. Node indexes are the launcher's indexes (0 to nodes-1); the runner also checks them against `nodes`. `expect` holds security assertions only. Actions beyond the plan's list: `attack` (needed by the replay-tamper-forge scenario) [OPEN-097].",
+  "description": "A scenario is data. Node indexes are the launcher's indexes (0 to nodes-1); the runner also checks them against `nodes`. `expect` holds security assertions only. Actions beyond the plan's list: `attack` (needed by the replay-tamper-forge scenario) [OPEN-097]. `kill_node` also takes {role: primary} or {role: validator, percent} (resolved from the active pool when the step runs) and `restore_node` {role: all} [OPEN-098].",
   "type": "object",
   "required": [
     "name",
@@ -241,17 +241,51 @@
           "then": {
             "properties": {
               "args": {
-                "type": "object",
-                "required": [
-                  "node"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "node": {
-                    "type": "integer",
-                    "minimum": 0
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "node"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "node": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "role"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": {
+                        "const": "primary"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "role",
+                      "percent"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": {
+                        "const": "validator"
+                      },
+                      "percent": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 100
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           }
@@ -270,17 +304,33 @@
           "then": {
             "properties": {
               "args": {
-                "type": "object",
-                "required": [
-                  "node"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "node": {
-                    "type": "integer",
-                    "minimum": 0
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "node"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "node": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "role"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": {
+                        "const": "all"
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           }

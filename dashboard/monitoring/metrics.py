@@ -35,6 +35,7 @@ class Metrics:
     validator_replacement_ms: int | None = None
     sync: dict | None = None
     bandwidth: dict | None = None
+    decisions: dict | None = None
     rejections: dict | None = None
     interruptions: dict | None = None
     settlement: dict | None = None
@@ -89,6 +90,7 @@ def compute(run_dir: Path) -> Metrics:
     decided = _decided(events)
     m.latency = _latency(decided, values, notes)
     m.throughput = _throughput(decided)
+    m.decisions = {"approved": sum(1 for d in decided if d["approved"]), "rejected": sum(1 for d in decided if not d["approved"])} if decided else None  # approval success [OPEN-098]
     m.rejections = _rejections(decided)
     m.pool_formation_ms = _pool_formation(conditions, events)
     m.failover_ms, m.validator_replacement_ms = _offline_effects(conditions, events, addresses)

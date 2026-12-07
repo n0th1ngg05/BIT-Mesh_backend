@@ -1,0 +1,141 @@
+{
+  "name": "double-spend",
+  "nodes": 10,
+  "overrides": {
+    "central.check_interval_seconds": 1,
+    "central.failed_checks": 2,
+    "pool.probe_seconds": 2,
+    "pool.gather_window_min_minutes": 0.05,
+    "pool.gather_window_max_minutes": 0.1,
+    "pool.gather_extend_seconds": 1,
+    "pool.member_settle_seconds": 1,
+    "election.ballot_seconds": 10,
+    "certs.balance_refresh_seconds": 1,
+    "sync.stable_window_seconds": 4,
+    "block.interval_ms": 200
+  },
+  "description": "Part 1, inside one pool: node 0 spends 600000 twice (more than half of the default testbench balance of 1000000); the second must be rejected for insufficient balance. Part 2: the network splits into two halves, each forms its own pool and carries transactions, then the halves rejoin and central returns. A double spend by one account across two pools cannot be started with the current attack kinds [OPEN-098]. A final step with unchanged conditions keeps the run open until the last transaction has been sent.",
+  "steps": [
+    {
+      "at_s": 0,
+      "action": "wait_for",
+      "args": {
+        "condition": "all_central",
+        "timeout_s": 120
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "conditions",
+      "args": {
+        "central_reachable": {
+          "*": false
+        }
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "wait_for",
+      "args": {
+        "condition": "pool_formed",
+        "timeout_s": 300
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "tx",
+      "args": {
+        "from": 0,
+        "to": 1,
+        "amount": 600000
+      }
+    },
+    {
+      "at_s": 1,
+      "action": "tx",
+      "args": {
+        "from": 0,
+        "to": 2,
+        "amount": 600000
+      }
+    },
+    {
+      "at_s": 5,
+      "action": "conditions",
+      "args": {
+        "partitions": [
+          [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        ]
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "wait_for",
+      "args": {
+        "condition": "pool_formed",
+        "timeout_s": 300
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "tx",
+      "args": {
+        "from": 5,
+        "to": 6,
+        "amount": 10
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "tx",
+      "args": {
+        "from": 0,
+        "to": 1,
+        "amount": 10
+      }
+    },
+    {
+      "at_s": 5,
+      "action": "conditions",
+      "args": {
+        "partitions": [],
+        "central_reachable": {
+          "*": true
+        }
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "wait_for",
+      "args": {
+        "condition": "all_central",
+        "timeout_s": 900
+      }
+    },
+    {
+      "at_s": 1,
+      "action": "conditions",
+      "args": {
+        "delay_ms": 0
+      }
+    }
+  ],
+  "expect": {
+    "rejected_reason_counts": {
+      "insufficient_balance": ">=1"
+    }
+  }
+}

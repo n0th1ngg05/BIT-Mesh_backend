@@ -1,0 +1,93 @@
+{
+  "name": "validator-failures",
+  "nodes": 35,
+  "overrides": {
+    "central.check_interval_seconds": 1,
+    "central.failed_checks": 2,
+    "pool.probe_seconds": 2,
+    "pool.gather_window_min_minutes": 0.05,
+    "pool.gather_window_max_minutes": 0.1,
+    "pool.gather_extend_seconds": 1,
+    "pool.member_settle_seconds": 1,
+    "election.ballot_seconds": 10,
+    "certs.balance_refresh_seconds": 1,
+    "sync.stable_window_seconds": 4,
+    "block.interval_ms": 200,
+    "consensus.validator_failure_seconds": 5
+  },
+  "description": "Steady load while validators go offline: up to 29 % of them (rounded down), then up to 40 %. 35 nodes give about ten validators, so the percentages are whole numbers of validators. Measures approval success and behaviour past the limit. A final step with unchanged conditions keeps the run open until the last transaction has been sent.",
+  "steps": [
+    {
+      "at_s": 0,
+      "action": "wait_for",
+      "args": {
+        "condition": "all_central",
+        "timeout_s": 120
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "conditions",
+      "args": {
+        "central_reachable": {
+          "*": false
+        }
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "wait_for",
+      "args": {
+        "condition": "pool_formed",
+        "timeout_s": 300
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "load",
+      "args": {
+        "tps": 3,
+        "seconds": 20
+      }
+    },
+    {
+      "at_s": 25,
+      "action": "kill_node",
+      "args": {
+        "role": "validator",
+        "percent": 29
+      }
+    },
+    {
+      "at_s": 30,
+      "action": "load",
+      "args": {
+        "tps": 3,
+        "seconds": 20
+      }
+    },
+    {
+      "at_s": 55,
+      "action": "kill_node",
+      "args": {
+        "role": "validator",
+        "percent": 40
+      }
+    },
+    {
+      "at_s": 60,
+      "action": "load",
+      "args": {
+        "tps": 3,
+        "seconds": 20
+      }
+    },
+    {
+      "at_s": 85,
+      "action": "conditions",
+      "args": {
+        "delay_ms": 0
+      }
+    }
+  ]
+}

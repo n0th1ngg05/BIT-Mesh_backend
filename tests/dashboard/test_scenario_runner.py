@@ -45,6 +45,7 @@ class FakeApi:
         self.reviews_error: ApiProblem | None = None
         self.events: list[dict] = []
         self.run_id: str | None = None
+        self.with_launcher_file = True
 
     def _log(self, name, **args):
         self.calls.append((self.clock.t, name, args))
@@ -101,6 +102,8 @@ class FakeApi:
         (folder / "config.json").write_text(json.dumps({"mode": "testbench", "values": {"performance.target_latency_ms": 200, "performance.max_bandwidth_mbps": 10}, "overrides_applied": self.overrides, "warnings": []}))
         (folder / "conditions.jsonl").write_text(json.dumps({"time_ms": 0, "conditions": self.cond}) + "\n")
         (folder / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in self.events))
+        if self.with_launcher_file:
+            (folder / "launcher.json").write_text(json.dumps({"started_ms": 0, "control_port": 8300, "nodes": [{"index": i, "address": n["node"], "port": 9000 + i} for i, n in enumerate(self.node_list)]}))
         self._meta(folder, None)
         return {"id": self.run_id}
 
@@ -239,6 +242,85 @@ def test_attack_step_is_forwarded(env):
     clock, api, runner = env
     runner.run(scenario(steps=[{"at_s": 0, "action": "attack", "args": {"kind": "tamper_h2", "from": 1, "to": 2}}]))
     assert next(a for _, n, a in api.calls if n == "attack") == {"kind": "tamper_h2", "from": 1, "to": 2}
+
+
+def test_steps_after_a_wait_are_timed_from_the_end_of_the_wait(env):
+    clock, api, runner = env
+    api.transactions_seq = [[{"approved": True}], [{"approved": True}, {"approved": True}], [{"approved": True}] * 3]
+    runner.run(scenario(steps=[{"at_s": 0, "action": "wait_for", "args": {"condition": "decided >= 3", "timeout_s": 30, "poll_s": 1}},
+                               {"at_s": 5, "action": "load", "args": {"tps": 1, "seconds": 2}},
+                               {"at_s": 1, "action": "tx", "args": {"from": 0, "to": 1, "amount": 1}}]))
+    when = {name: t for t, name, _ in api.calls if name in ("load", "tx")}
+    assert when == {"tx": 3.0, "load": 7.0}      # the wait ended at 2.0; the later steps run in at_s order after it
+
+
+def test_a_wait_runs_after_the_steps_listed_before_it_whatever_their_times(env):
+    clock, api, runner = env
+    runner.run(scenario(steps=[{"at_s": 4, "action": "tx", "args": {"from": 0, "to": 1, "amount": 1}},
+                               {"at_s": 0, "action": "wait_for", "args": {"condition": "all_central", "timeout_s": 5}},
+                               {"at_s": 0, "action": "load", "args": {"tps": 1, "seconds": 2}}]))
+    order = [n for n in api.names() if n in ("tx", "load")]
+    assert order == ["tx", "load"] and next(t for t, n, _ in api.calls if n == "load") == 4.0
+
+
+def pool(api, primary=None, validators=()):
+    a = lambda i: api.node_list[i]["node"]
+    return {"pool_id": "0x" + "cd" * 32, "active": True, "primary": a(primary) if primary is not None else None, "validators": [a(i) for i in validators]}
+
+
+def offline_docs(api):
+    return [a["doc"]["offline_nodes"] for _, n, a in api.calls if n == "put_conditions"]
+
+
+def test_kill_node_can_name_the_primary(env):
+    clock, api, runner = env
+    api.pools_seq = [[pool(api, primary=3, validators=[1, 2])]]
+    runner.run(scenario(steps=[{"at_s": 0, "action": "kill_node", "args": {"role": "primary"}}]))
+    assert offline_docs(api) == [[3]]
+
+
+def test_kill_validators_by_percent_counts_the_ones_already_offline(env):
+    clock, api, runner = env
+    api.pools_seq = [[pool(api, primary=9, validators=range(10))]]
+    runner.run(scenario(steps=[{"at_s": 0, "action": "kill_node", "args": {"role": "validator", "percent": 29}},
+                               {"at_s": 1, "action": "kill_node", "args": {"role": "validator", "percent": 40}}]))
+    assert offline_docs(api) == [[0, 1], [0, 1, 2, 3]]   # 29 % of 10 is 2 (never more than asked), then 40 % in all is 4
+
+
+def test_killing_by_role_without_a_pool_ends_the_scenario_incomplete(env):
+    clock, api, runner = env
+    api.pools_seq = [[]]
+    result = runner.run(scenario(steps=[{"at_s": 0, "action": "kill_node", "args": {"role": "primary"}}]))
+    assert result.status == "incomplete" and "no active pool" in result.reason and offline_docs(api) == []
+
+
+def test_killing_by_role_needs_the_launcher_file_of_the_run(env):
+    clock, api, runner = env
+    api.with_launcher_file = False
+    api.pools_seq = [[pool(api, primary=3)]]
+    result = runner.run(scenario(steps=[{"at_s": 0, "action": "kill_node", "args": {"role": "primary"}}]))
+    assert result.status == "incomplete" and "launcher.json" in result.reason
+
+
+def test_restore_all_nodes(env):
+    clock, api, runner = env
+    api.cond["offline_nodes"] = [1, 5, 7]
+    runner.run(scenario(steps=[{"at_s": 0, "action": "restore_node", "args": {"role": "all"}}]))
+    assert offline_docs(api) == [[]]
+
+
+@pytest.mark.parametrize("action,args,ok", [
+    ("kill_node", {"role": "primary"}, True), ("kill_node", {"role": "validator", "percent": 29}, True), ("kill_node", {"node": 3}, True),
+    ("kill_node", {"role": "validator"}, False), ("kill_node", {"role": "validator", "percent": 0}, False), ("kill_node", {"role": "primary", "percent": 5}, False),
+    ("kill_node", {"role": "relayer"}, False), ("kill_node", {}, False), ("restore_node", {"role": "all"}, True), ("restore_node", {"node": 1, "role": "all"}, False),
+])
+def test_kill_and_restore_argument_forms(action, args, ok):
+    sc = scenario(steps=[{"at_s": 0, "action": action, "args": args}])
+    if ok:
+        load_scenario(sc)
+    else:
+        with pytest.raises(ScenarioError):
+            load_scenario(sc)
 
 
 # ---------- wait_for ----------

@@ -10,6 +10,7 @@ Every metric is `null` when the folder has no data for it; zero never stands for
 |---|---|
 | `run_id`, `run_open`, `overrides_applied`, `conditions_recorded`, `notes` | which run, whether it was never stopped, the configuration overrides used, how many condition documents were recorded, and warnings such as skipped lines |
 | `latency` | `{count, median_ms, p95_ms, max_ms, target_ms}` from `tx_decided.latency_ms`, once per `tx_id`. **`null` with a note while nodes send 0.0** [OPEN-093] |
+| `decisions` | `{approved, rejected}` transactions decided, once per `tx_id` [OPEN-098] |
 | `throughput` | `{decided, window_s: 10, peak_per_s, mean_per_s}` [OPEN-095] |
 | `pool_formation_ms` | first outage in the recorded conditions to the first `election_result` [OPEN-096] |
 | `failover_ms` | primary taken offline to the first `whiteboard_change` [OPEN-096] |
@@ -24,7 +25,7 @@ Tests: `tests/dashboard/test_metrics.py` (22; hand-made run folders with known a
 
 ## Scenario format and runner (task 2) `dashboard/controls/scenarios/`
 A scenario is JSON checked against `schema.json` (`load_scenario(path or dict)` raises `ScenarioError` naming every problem). Fields: `name` (letters, digits, `.`, `_`, `-`, up to 40), optional `description`, `nodes` (int), optional `overrides` (flat configuration keys), `steps`, optional `expect`.
-Each step is `{"at_s": seconds after the run starts, "action", "args"}`:
+Each step is `{"at_s", "action", "args"}`. `at_s` counts from the start of the run, or from the end of the most recent `wait_for`; between two waits the steps run in `at_s` order, and a `wait_for` runs after the steps listed before it [OPEN-097]:
 
 | action | args |
 |---|---|
@@ -33,7 +34,8 @@ Each step is `{"at_s": seconds after the run starts, "action", "args"}`:
 | `load` | `{tps, seconds}` |
 | `attack` | `{kind: replay\|tamper_h2\|forge_h3\|wrong_epoch, from, to}` [OPEN-097] |
 | `credit` | `{address, amount}` |
-| `kill_node`, `restore_node` | `{node}`: adds or removes the index in `offline_nodes` |
+| `kill_node` | `{node}`, or `{role: primary}`, or `{role: validator, percent}` (cumulative, rounded down); adds indexes to `offline_nodes` [OPEN-098] |
+| `restore_node` | `{node}` or `{role: all}` |
 | `wait_for` | `{condition: pool_formed\|all_central\|"decided >= N", timeout_s, poll_s?}` |
 
 `expect` holds security assertions only: `{"rejected_reason_counts": {"bad_h2": ">=1"}}` (reason names of master 6.4, operators `>= <= == > <`).
@@ -44,4 +46,20 @@ Every node index must be below `nodes`; a bad index, an unknown field or a bad v
 
 CLI: `bitmesh-dashboard run-scenario <scenario.json> [--label L]`, reading `BITMESH_OPERATOR_TOKEN`, `BITMESH_RUN_DIR` (the dashboard's run folder) and optionally `BITMESH_DASHBOARD_URL` (default `http://127.0.0.1:8200`). Exit codes: 0 complete and expectations met; 1 an expectation failed; 2 incomplete; 3 could not start.
 Tests: `tests/dashboard/test_scenario_runner.py` (50; a fake dashboard API with a fake clock; the HTTP client against a mock transport; no database, no real service).
+## Scenario set (task 3) `dashboard/controls/scenarios/*.json`
+One file per row of proposal P-38 (the LoRa relay row belongs to phase 10). Every scenario with a pool starts with `wait_for all_central`, an outage (`central_reachable["*"]` false) and `wait_for pool_formed`, and carries the shortened timing `overrides` the node end-to-end test uses (the services must have been started with the same overrides; the report warns when they were not). Timings and amounts are experiment settings, not team decisions [OPEN-098].
+
+| File | Nodes | What it does | Security expectation |
+|---|---|---|---|
+| `normal-load` | 10 | load 1, 2, 5, 10 tx/s for 20 s each | none |
+| `outage-formation` | 10 | outage, pool, one transaction | none |
+| `replay-tamper-forge` | 10 | replay, tampered h2, forged h3, wrong epoch | `bad_h2 >= 1`, `bad_signature >= 1` |
+| `validator-failures` | 35 | load while up to 29 % then 40 % of the validators go offline | none |
+| `whiteboard-failure` | 10 | the primary goes offline during a pool, then more load | none |
+| `double-spend` | 10 | in-pool double spend; then two partitions that rejoin | `insufficient_balance >= 1` |
+| `reconnection` | 10 | load in a pool, then central returns | none |
+| `bandwidth` | 10 | 20 tx/s for 30 s | none |
+| `scale-50` | 50 | 5 tx/s for 60 s on 50 nodes (several laptops) | none |
+
+Tests: `tests/dashboard/test_scenarios_set.py` (33: each file validates, is named after its file, uses only real configuration keys, waits for its pool before acting, has the attack kinds and the 29 % / 40 % steps). These files were written before their tests, so the tests did not fail first. **None of the scenarios has been run against a real stack, and the end-to-end test the plan asks for is not written yet** (all tests are run last, at Humza's request).
 

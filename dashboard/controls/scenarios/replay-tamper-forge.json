@@ -1,0 +1,94 @@
+{
+  "name": "replay-tamper-forge",
+  "nodes": 10,
+  "overrides": {
+    "central.check_interval_seconds": 1,
+    "central.failed_checks": 2,
+    "pool.probe_seconds": 2,
+    "pool.gather_window_min_minutes": 0.05,
+    "pool.gather_window_max_minutes": 0.1,
+    "pool.gather_extend_seconds": 1,
+    "pool.member_settle_seconds": 1,
+    "election.ballot_seconds": 10,
+    "certs.balance_refresh_seconds": 1,
+    "sync.stable_window_seconds": 4,
+    "block.interval_ms": 200
+  },
+  "description": "Inside a pool: a replayed, a tampered (h2), a forged (h3) and a wrong-epoch transaction. Security expectation: the tampered one is rejected as bad_h2 and the forged one as bad_signature. A final step with unchanged conditions keeps the run open until the last transaction has been sent.",
+  "steps": [
+    {
+      "at_s": 0,
+      "action": "wait_for",
+      "args": {
+        "condition": "all_central",
+        "timeout_s": 120
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "conditions",
+      "args": {
+        "central_reachable": {
+          "*": false
+        }
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "wait_for",
+      "args": {
+        "condition": "pool_formed",
+        "timeout_s": 300
+      }
+    },
+    {
+      "at_s": 0,
+      "action": "attack",
+      "args": {
+        "kind": "replay",
+        "from": 0,
+        "to": 1
+      }
+    },
+    {
+      "at_s": 1,
+      "action": "attack",
+      "args": {
+        "kind": "tamper_h2",
+        "from": 0,
+        "to": 1
+      }
+    },
+    {
+      "at_s": 2,
+      "action": "attack",
+      "args": {
+        "kind": "forge_h3",
+        "from": 0,
+        "to": 1
+      }
+    },
+    {
+      "at_s": 3,
+      "action": "attack",
+      "args": {
+        "kind": "wrong_epoch",
+        "from": 0,
+        "to": 1
+      }
+    },
+    {
+      "at_s": 15,
+      "action": "conditions",
+      "args": {
+        "delay_ms": 0
+      }
+    }
+  ],
+  "expect": {
+    "rejected_reason_counts": {
+      "bad_h2": ">=1",
+      "bad_signature": ">=1"
+    }
+  }
+}
