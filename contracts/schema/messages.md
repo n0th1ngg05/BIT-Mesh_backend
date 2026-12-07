@@ -77,6 +77,8 @@ SyncAck         { pool_id: B32, up_to_height: uint64 }
 SyncComplete    { pool_id: B32, final_height: uint64 }
 DeviceHistory   { txs: List[SignedTx, 4096], decisions: List[Decision, 4096] }   [P-37]
 EnrolRequest    { challenge: B32, signing_key: B33, encryption_key: B33, attestation: uint8, evidence: BL[16384] } [P-20]
+AttestationEvidence { sign_chain: List[BL[4096], 8], enc_chain: List[BL[4096], 8] }   [decision 0007]
+                  the SSZ of this container is the `evidence` of an EnrolRequest with attestation 1 or 2 (certificates DER, leaf first)
 EnrolResponse   { device_cert: DeviceCertificate, issuer_cert: IssuerCertificate, balance_cert: BalanceCertificate }
 BalanceCertRequest { address: B20 }
 BalanceCertResponse{ balance_cert: BalanceCertificate, issuer_cert: IssuerCertificate }

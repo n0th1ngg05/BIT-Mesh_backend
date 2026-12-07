@@ -96,6 +96,9 @@ container!(EnrolRequest {
     challenge: Hash32, signing_key: PublicKeyBytes, encryption_key: PublicKeyBytes, attestation: u8,
     evidence: ByteList<U16384>
 });
+// The content of `EnrolRequest.evidence` for attestation 1 or 2 (phase 9, decision 0007): the Android Key Attestation
+// certificate chains of the signing key and of the encryption key, DER certificates, leaf first.
+container!(AttestationEvidence { sign_chain: List<ByteList<U4096>, U8>, enc_chain: List<ByteList<U4096>, U8> });
 container!(EnrolResponse {
     device_cert: DeviceCertificate, issuer_cert: IssuerCertificate, balance_cert: BalanceCertificate
 });

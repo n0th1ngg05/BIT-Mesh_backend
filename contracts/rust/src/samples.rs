@@ -131,6 +131,7 @@ pub fn containers() -> Vec<ContainerSample> {
         sample!(SyncComplete { pool_id: h32(56), final_height: 9 }, "SyncComplete"),
         sample!(DeviceHistory { txs: list(vec![signed_tx(57)]), decisions: list(vec![decision(58)]) }, "DeviceHistory"),
         sample!(EnrolRequest { challenge: h32(59), signing_key: pk(60), encryption_key: pk(61), attestation: 1, evidence: bl(62, 200) }, "EnrolRequest"),
+        sample!(AttestationEvidence { sign_chain: list(vec![bl(80, 700), bl(81, 650), bl(82, 500)]), enc_chain: list(vec![bl(83, 690), bl(84, 650), bl(85, 500)]) }, "AttestationEvidence"),
         sample!(EnrolResponse { device_cert: device_cert(63), issuer_cert: issuer_cert(64), balance_cert: balance_cert(65) }, "EnrolResponse"),
         sample!(BalanceCertRequest { address: addr(66) }, "BalanceCertRequest"),
         sample!(BalanceCertResponse { balance_cert: balance_cert(67), issuer_cert: issuer_cert(68) }, "BalanceCertResponse"),

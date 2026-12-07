@@ -263,6 +263,12 @@ class EnrolRequest(Container):
     evidence: ByteList[16384]
 
 
+class AttestationEvidence(Container):
+    # content of EnrolRequest.evidence for attestation 1 or 2 (decision 0007); DER certificates, leaf first
+    sign_chain: List[ByteList[4096], 8]
+    enc_chain: List[ByteList[4096], 8]
+
+
 class EnrolResponse(Container):
     device_cert: DeviceCertificate
     issuer_cert: IssuerCertificate
