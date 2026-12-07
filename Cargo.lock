@@ -802,6 +802,7 @@ version = "0.1.0"
 dependencies = [
  "bitmesh-consensus",
  "bitmesh-contracts",
+ "ssz_types",
 ]
 
 [[package]]

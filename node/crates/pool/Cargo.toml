@@ -7,3 +7,6 @@ publish.workspace = true
 [dependencies]
 bitmesh-contracts = { path = "../../../contracts/rust" }
 bitmesh-consensus = { path = "../consensus" }
+
+[dev-dependencies]
+ssz_types = "0.14.1"

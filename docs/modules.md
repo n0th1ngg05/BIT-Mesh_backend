@@ -42,7 +42,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 1.3-1.6, 5.1, 5.2
 - **Open items:** 002, 005-010
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** done (phase 4 task 6): mode state machine with 33 tests; open readings in OPEN-057
 
 ## `backend/node/crates/network`
 - **Purpose:** Communication
