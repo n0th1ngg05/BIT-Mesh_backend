@@ -165,3 +165,6 @@ ten launcher nodes over real libp2p, waits for credited balances, sets `central_
 posts a transaction to `/sim/tx` and gets `approved: true, seq: 1`. The sender is a node with no consensus role, because a node cannot send to itself over the real network (OPEN-062).
 `launcher_env.rs` and `control_api.rs` cover the environment table and the routes.
 
+
+## End-to-end reintegration tests (phase 5 task 5)
+`node/crates/app/tests/e2e_reintegration.rs` (feature `e2e`, run through `tools/with-postgres.sh`, one test at a time is safest): ten nodes against a real central. Passing, last run: (1) twenty pool transactions are settled at central and every node returns to central mode with balances summing to the credited total and no review; (2) an interrupted sync resumes where central stopped acknowledging (batch of one decision); (3) a member that spends at central before the chain arrives gets its pool decision flagged for review (OPEN-064, OPEN-070). A test helper retries a send for up to ten seconds while the pool key has not reached the sender (`pool key not received yet`).
