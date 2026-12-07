@@ -5,6 +5,7 @@
 //! against the keys of peers this node has verified (`PeerKeys`) before it reaches the application.
 pub mod channel;
 pub mod conditions;
+pub mod mem;
 mod codec;
 mod events;
 mod swarm;

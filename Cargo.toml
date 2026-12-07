@@ -19,3 +19,7 @@ members = [
 edition = "2021"
 version = "0.1.0"
 publish = false
+
+# Debug builds of the crypto and network dependencies are far too slow for the ten-node integration tests.
+[profile.dev.package."*"]
+opt-level = 2

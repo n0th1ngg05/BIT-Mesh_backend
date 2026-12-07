@@ -100,7 +100,7 @@ fn three_yes_votes_decide_before_the_deadline() {
     let d = decisions(&out);
     assert_eq!(d.len(), 1);
     assert!(d[0].1.approved);
-    assert_eq!(d[0].1.seq, 0);
+    assert_eq!(d[0].1.seq, 1);
     assert_eq!(d[0].1.votes.len(), 3);
     assert!(out.iter().any(|a| matches!(a, Action::Audit { kind: AuditKind::TxApproved, .. })));
 }
@@ -127,7 +127,7 @@ fn too_many_no_votes_reject_early_and_silence_rejects_at_the_deadline() {
     let d = decisions(&out);
     assert_eq!(d.len(), 1);
     assert!(!d[0].1.approved);
-    assert_eq!(d[0].1.seq, 1);
+    assert_eq!(d[0].1.seq, 2);
 }
 
 #[test]
@@ -253,28 +253,28 @@ fn a_transaction_never_gets_two_sequence_numbers_across_failover() {
     for v in 0..3 {
         all.extend(p.handle(WbEvent::Vote(f.vote(v, &tx_a, true)), T0 + 10));
     }
-    assert_eq!(decisions(&all)[0].1.seq, 0);
+    assert_eq!(decisions(&all)[0].1.seq, 1);
     // the backup receives every replica update, recounts, and the primary then goes silent
     for (_, u) in replicas(&all) {
         b.handle(WbEvent::Replica { from: f.a(4), update: u.clone() }, T0 + 20);
     }
-    assert_eq!(b.next_decision_seq(), 1);
+    assert_eq!(b.next_decision_seq(), 2);
     let out = b.handle(WbEvent::Tick, T0 + 6000 + 20);
     assert_eq!(role_changes(&out).len(), 1);
     assert!(b.is_primary());
-    // a new transaction continues at 1
+    // a new transaction continues at 2
     let tx_b = f.tx(2, 7, 8);
     request(&mut b, &tx_b, T0 + 7000);
     let mut out = vec![];
     for v in 0..3 {
         out.extend(b.handle(WbEvent::Vote(f.vote(v, &tx_b, true)), T0 + 7010));
     }
-    assert_eq!(decisions(&out)[0].1.seq, 1);
+    assert_eq!(decisions(&out)[0].1.seq, 2);
     // the old transaction sent again is answered with its old decision, not a new number
     let out = request(&mut b, &tx_a, T0 + 8000);
     let d = decisions(&out);
     assert_eq!(d.len(), 1);
-    assert_eq!(d[0].1.seq, 0);
+    assert_eq!(d[0].1.seq, 1);
     assert!(role_changes(&out).is_empty());
 }
 

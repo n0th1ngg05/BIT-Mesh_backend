@@ -140,7 +140,7 @@ impl Whiteboard {
             directory: HashMap::new(),
             pending: HashMap::new(),
             decided: HashMap::new(),
-            next_seq: 0,
+            next_seq: 1, // the ledger numbers decisions from 1 (`Ledger::next_seq`)
             builder,
             unblocked: vec![],
             last_block: None,
@@ -213,6 +213,10 @@ impl Whiteboard {
     }
     pub fn next_decision_seq(&self) -> u64 {
         self.next_seq
+    }
+    /// After a restart: continue numbering where the stored ledger left off.
+    pub fn set_next_decision_seq(&mut self, n: u64) {
+        self.next_seq = self.next_seq.max(n);
     }
     pub fn role_changes(&self) -> &[RoleChange] {
         &self.role_changes
