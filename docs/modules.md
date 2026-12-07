@@ -214,7 +214,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Rule 4, modes
 - **Open items:** 036, 038, 040
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 6 task 1 done: bearer tokens and roles (`auth.py`), service skeleton and `/api/status` (`dashboard/app.py`), production gate for `/api/testbench/*`
 
 ## `backend/relay`
 - **Purpose:** ESP32 + LoRa prototype relay

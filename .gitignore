@@ -6,3 +6,4 @@ __pycache__/
 *.db
 *.egg-info/
 .pytest_cache/
+_to_delete/
