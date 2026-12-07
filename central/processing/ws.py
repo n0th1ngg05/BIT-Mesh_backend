@@ -24,7 +24,8 @@ from bitmesh_contracts import crypto
 from bitmesh_contracts.codes import ErrorCode, MsgType
 from bitmesh_contracts.envelope import ENVELOPE_VERSION, Envelope, EnvelopeUnsigned, decode_frame, encode_frame, message_class, unsigned
 from bitmesh_contracts.ids import address_from_key
-from bitmesh_contracts.messages import BalanceCertRequest, CentralTxSubmit, EnrolRequest, EnrolResponse, ErrorMsg
+from bitmesh_contracts.messages import (BalanceCertRequest, CentralTxSubmit, DeviceHistory, EnrolRequest, EnrolResponse, ErrorMsg,
+                                        SyncBatch, SyncComplete)
 from bitmesh_contracts.types import Address, ByteList, ContractError, PublicKeyBytes, SignatureBytes, decode
 
 from .errors import CentralError
@@ -52,6 +53,7 @@ class Services:
     config: object
     mode: object
     transactions: object = None
+    sync: object = None
 
 
 Reply = tuple[MsgType, object]
@@ -88,11 +90,28 @@ def handle_central_tx(ctx: Context, submit: CentralTxSubmit) -> Reply:
     return MsgType.CentralTxReceipt, ctx.services.transactions.handle_central_tx(ctx.conn, submit, ctx.now_ms)
 
 
+def handle_sync_batch(ctx: Context, batch: SyncBatch) -> Reply:
+    return MsgType.SyncAck, ctx.services.sync.handle_sync_batch(ctx.conn, batch, ctx.now_ms, sender=ctx.sender)
+
+
+def handle_sync_complete(ctx: Context, msg: SyncComplete) -> Reply:
+    ctx.services.sync.handle_sync_complete(ctx.conn, msg, ctx.now_ms, sender=ctx.sender)
+    return error_reply(ErrorCode.OK)
+
+
+def handle_device_history(ctx: Context, hist: DeviceHistory) -> Reply:
+    ctx.services.sync.handle_device_history(ctx.conn, hist, ctx.now_ms, sender=ctx.sender)
+    return error_reply(ErrorCode.OK)
+
+
 def default_handlers() -> dict[MsgType, Handler]:
     return {
         MsgType.EnrolRequest: handle_enrol,
         MsgType.BalanceCertRequest: handle_balance_request,
         MsgType.CentralTxSubmit: handle_central_tx,
+        MsgType.SyncBatch: handle_sync_batch,
+        MsgType.SyncComplete: handle_sync_complete,
+        MsgType.DeviceHistory: handle_device_history,
     }
 
 

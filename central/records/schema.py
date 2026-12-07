@@ -44,7 +44,7 @@ transactions = Table(
     Column("bytes", LargeBinary, nullable=False),
     Column("created_ms", BigInteger, nullable=False),
     CheckConstraint("source IN ('central','pool')", name="transactions_source"),
-    CheckConstraint("status IN ('settled','flagged','held','rejected')", name="transactions_status"),
+    CheckConstraint("status IN ('settled','flagged','held','rejected','pending')", name="transactions_status"),
 )
 
 pools = Table(

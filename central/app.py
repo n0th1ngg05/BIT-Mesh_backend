@@ -22,6 +22,7 @@ from central.processing.transactions import TransactionService
 from central.records.api import build_router
 from central.records.keys import KeyManager
 from central.records.repo import Records
+from central.sync_intake.intake import SyncIntake
 
 log = logging.getLogger("bitmesh.central")
 PORT = 8100
@@ -41,7 +42,8 @@ def create_app(config: Config, mode: Mode, records: Records, keys: KeyManager, e
     app = FastAPI(title="BIT-Mesh central server")
     enrolment = EnrolmentService(keys, records, config, mode)
     services = ws.Services(records=records, keys=keys, enrolment=enrolment, config=config, mode=mode,
-                             transactions=TransactionService(keys, records, config))
+                             transactions=TransactionService(keys, records, config),
+                             sync=SyncIntake(records, config, mode))
     handler_table = ws.default_handlers() if handlers is None else handlers
     app.state.services = services
     app.state.engine = engine

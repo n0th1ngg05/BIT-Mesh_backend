@@ -501,7 +501,7 @@ Ports: central 8100, dashboard 8200, testbench control 8300, nodes 9000+, fronte
 ### 10.2 Central (PostgreSQL)
 `accounts(address PK, balance, last_nonce, pool_locked_pool_id NULL)` ·
 `devices(address PK, signing_key, encryption_key, attestation, issued_ms, expires_ms, revoked)` ·
-`transactions(tx_id PK, source central|pool, pool_id NULL, height NULL, seq NULL, status settled|flagged|held|rejected, bytes, created_ms)` ·
+`transactions(tx_id PK, source central|pool, pool_id NULL, height NULL, seq NULL, status settled|flagged|held|rejected|pending (`pending` added by decision 0004), bytes, created_ms)` ·
 `pools(pool_id PK, formed_ms, members, last_height, completed_ms NULL)` ·
 `reviews(id PK, tx_id, reason, state open|approved|rejected|held, notes, created_ms, decided_by, decided_ms)` ·
 `holds(id PK, address, amount, tx_id, active)` · `audit(id PK, pool_id, kind, time_ms, subject, detail)` ·

@@ -249,3 +249,43 @@ def test_balance_request_and_central_tx_over_the_websocket(tmp_path, db):
         assert msg_type is MsgType.CentralTxReceipt
         receipt = CentralTxReceipt.decode_bytes(bytes(env.payload))
         assert receipt.approved and int(receipt.balance_cert.balance) == 70
+
+
+def test_a_pool_member_uploads_a_chain_over_the_websocket_and_a_stranger_is_refused(tmp_path, db):
+    """Phase 5, task 2: SyncBatch → SyncAck, SyncComplete and DeviceHistory → ErrorMsg{0}, using the vector pool."""
+    import json
+
+    from bitmesh_contracts.messages import DeviceHistory, SyncAck, SyncBatch, SyncComplete
+    from bitmesh_contracts.types import from_hex
+    from central.records.repo import Account
+
+    vectors = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "test-vectors" / "sync-batches.json").read_text())
+    batch = from_json(SyncBatch, next(c for c in vectors["cases"] if c["name"] == "sync/valid_chain")["batch"])
+    client, _, rec = make_client(tmp_path, db)
+
+    class Member(Device):
+        def __init__(self, n: int):
+            self.key = ec.derive_private_key(int.from_bytes(bytes([n]) * 32, "big"), ec.SECP256R1())
+            self.signing = pub(self.key)
+            self.address = bytes(address_from_key(self.signing))
+
+    members = [Member(60 + i) for i in range(7)]
+    assert [m.address.hex() for m in members] == [m["address"][2:] for m in vectors["members"]]
+    stranger = Device()
+    with db.begin() as conn:
+        for m in members:
+            rec.insert_device(conn, m.address, m.signing, m.signing, 0, 0, NOW * 2)
+            rec.upsert_account(conn, Account(m.address, 1000, 0, None))
+        rec.insert_device(conn, stranger.address, stranger.signing, stranger.signing, 0, 0, NOW * 2)
+    with client.websocket_connect("/ws") as ws:
+        ws.send_bytes(stranger.frame(MsgType.SyncBatch, batch))
+        expect_error(ws, ErrorCode.UNAUTHORISED)
+        ws.send_bytes(members[6].frame(MsgType.SyncBatch, batch))
+        msg_type, env = read(ws)
+        assert msg_type is MsgType.SyncAck
+        ack = SyncAck.decode_bytes(bytes(env.payload))
+        assert (bytes(ack.pool_id), int(ack.up_to_height)) == (from_hex(vectors["pool_id"]), 3)
+        ws.send_bytes(members[6].frame(MsgType.DeviceHistory, DeviceHistory(txs=[], decisions=[])))
+        expect_error(ws, ErrorCode.OK)
+        ws.send_bytes(members[6].frame(MsgType.SyncComplete, SyncComplete(pool_id=ack.pool_id, final_height=3)))
+        expect_error(ws, ErrorCode.OK)

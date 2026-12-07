@@ -97,6 +97,8 @@ cargo run -p bitmesh-app --bin gen_phase2_vectors   # rewrites contracts/test-ve
 cargo test -p bitmesh-app --test phase2_vectors     # fails if the file is stale
 python -m pytest tests/test_vectors_phase2.py       # 183 tests
 ```
+`contracts/test-vectors/sync-batches.json` (phase 5 task 2) holds three whole `SyncBatch` messages of one seven-member pool (valid chain, broken Merkle root, forged vote) with the members' keys, written by `cargo run -p bitmesh-app --bin gen_sync_vectors` and checked by `cargo test -p bitmesh-app --test sync_vectors` and `tests/central/test_sync_intake.py`.
+
 Generating the file runs the Rust rule on every case and panics if the result differs from the written `expect`,
 so the file never holds a case Rust disagrees with. The Python tests then run the same cases through
 `bitmesh_contracts/crypto.py` (`verify`, `sign`, `verify_issuer/device/balance`, `check_h2`, `check_h3`, `make_h2`,

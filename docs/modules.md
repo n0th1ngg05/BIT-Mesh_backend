@@ -162,9 +162,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Node code
 - **May depend on:** Contracts
 - **Decisions:** 10.1, 10.3
-- **Open items:** 030, 037
+- **Open items:** 030, 037, 065, 066, 067
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 5 task 2 done: `SyncIntake` (`intake.py`, `verify.py`) verifies and stores uploaded pool chains, SyncAck/SyncComplete/DeviceHistory handlers on the WebSocket; replay is task 3
 
 ## `backend/central/revalidation`
 - **Purpose:** Later validation

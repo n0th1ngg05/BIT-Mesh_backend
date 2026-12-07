@@ -229,6 +229,62 @@ class Records:
             return None
         return ReviewRow(int(r.id), bytes(r.tx_id), r.reason, r.state, r.notes, int(r.created_ms), r.decided_by, r.decided_ms)
 
+    # ------------------------------------------------------------ pools (sync intake, phase 5)
+    def get_pool(self, conn: Connection, pool_id: bytes, for_update: bool = False) -> PoolRow | None:
+        q = select(schema.pools).where(schema.pools.c.pool_id == pool_id)
+        if for_update:
+            q = q.with_for_update()
+        r = conn.execute(q).first()
+        return None if r is None else PoolRow(bytes(r.pool_id), int(r.formed_ms), r.members, int(r.last_height), r.completed_ms)
+
+    def insert_pool(self, conn: Connection, pool_id: bytes, formed_ms: int, members_hex: list[str]) -> None:
+        conn.execute(schema.pools.insert().values(pool_id=pool_id, formed_ms=formed_ms, members=members_hex, last_height=0))
+
+    def set_pool_height(self, conn: Connection, pool_id: bytes, last_height: int) -> None:
+        conn.execute(update(schema.pools).where(schema.pools.c.pool_id == pool_id).values(last_height=last_height))
+
+    def complete_pool(self, conn: Connection, pool_id: bytes, completed_ms: int) -> None:
+        conn.execute(update(schema.pools).where(schema.pools.c.pool_id == pool_id).values(completed_ms=completed_ms))
+
+    def lock_members(self, conn: Connection, pool_id: bytes, members: list[bytes]) -> list[bytes]:
+        """Lock every listed account that is not locked yet; returns the addresses that were already locked to another pool."""
+        refused: list[bytes] = []
+        for a in sorted(members):
+            row = conn.execute(select(schema.accounts).where(schema.accounts.c.address == a).with_for_update()).first()
+            if row is None:
+                continue
+            if row.pool_locked_pool_id is None:
+                conn.execute(update(schema.accounts).where(schema.accounts.c.address == a).values(pool_locked_pool_id=pool_id))
+            elif bytes(row.pool_locked_pool_id) != pool_id:
+                refused.append(a)
+        return refused
+
+    def unlock_members(self, conn: Connection, pool_id: bytes) -> int:
+        res = conn.execute(update(schema.accounts).where(schema.accounts.c.pool_locked_pool_id == pool_id).values(pool_locked_pool_id=None))
+        return int(res.rowcount)
+
+    def insert_transaction_if_absent(self, conn: Connection, tx_id: bytes, source: str, pool_id: bytes | None, height: int | None,
+                                     seq: int | None, status: str, data: bytes, created_ms: int) -> bool:
+        from sqlalchemy.dialects.postgresql import insert
+
+        res = conn.execute(insert(schema.transactions).values(
+            tx_id=tx_id, source=source, pool_id=pool_id, height=height, seq=seq, status=status, bytes=data, created_ms=created_ms)
+            .on_conflict_do_nothing(index_elements=["tx_id"]))
+        return res.rowcount == 1
+
+    def max_pool_seq(self, conn: Connection, pool_id: bytes) -> int:
+        from sqlalchemy import func
+
+        v = conn.execute(select(func.max(schema.transactions.c.seq)).where(schema.transactions.c.pool_id == pool_id)).scalar()
+        return 0 if v is None else int(v)
+
+    def audit_for_pool(self, conn: Connection, pool_id: bytes, kind: str | None = None) -> list[AuditRow]:
+        q = select(schema.audit).where(schema.audit.c.pool_id == pool_id).order_by(schema.audit.c.id)
+        if kind is not None:
+            q = q.where(schema.audit.c.kind == kind)
+        return [AuditRow(int(r.id), None if r.pool_id is None else bytes(r.pool_id), r.kind, int(r.time_ms),
+                         None if r.subject is None else bytes(r.subject), r.detail) for r in conn.execute(q)]
+
     # ------------------------------------------------------------ keys
     def insert_key(self, conn: Connection, key_id: bytes, kind: str, public_key: bytes, private_key_path: str,
                    valid_until_ms: int) -> None:

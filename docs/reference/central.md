@@ -100,3 +100,17 @@ Built and tested (`tests/central/test_api.py`, 6 tests). All routes need `Author
 | `POST /admin/credit` `{address, amount}` | testbench only (production 403 `{"code":5}`); adds `amount` (1 … 2^64−1) to an existing account (404 if unknown), audit kind `credit`; returns the new balance |
 
 `/api/pools` and `/api/reviews` stay empty until phase 5 fills them. Known limit: the cursors on `created_ms` and `formed_ms` can skip rows that share a millisecond.
+
+## Sync intake (`central/sync_intake`, phase 5 task 2) [OPEN-065, OPEN-066, OPEN-067]
+
+`SyncIntake(records, config, mode, replay=None)` is wired into the WebSocket (`SyncBatch → SyncAck`, `SyncComplete → ErrorMsg{0}`, `DeviceHistory → ErrorMsg{0}`); only a member of the pool may upload for it (otherwise `ErrorMsg{2}`). A batch is verified completely before anything is written (a refused batch changes nothing), and a refusal is `ErrorMsg{6 conflict}` with the reason in `detail`:
+
+- members: the pool id is the hash of the member list; every member is enrolled (a member that is revoked *now* is accepted and audited, because no revocation time is stored: OPEN-066);
+- ballots: more than `election.agreement_percent` % of the members signed a `RoleBallot` envelope for `SHA-256(SSZ(roles))`;
+- role changes: signed by the primary or a backup in force, in strictly rising `seq`, each naming a validator or primary that is in force;
+- blocks: height continuity from `from_height` (a gap is refused), `prev_hash`, Merkle root, block signature by the primary in force (`crypto.verify_block`); a block central already holds must have the same hash;
+- decisions: vote certificate (`crypto.verify_vote_certificate`) against the validator set in force; approvals from `role_sizes(member count)`; decision `seq` rises along the chain.
+
+What it stores (all in the caller's database transaction): `pools` row (`last_height`), members' `accounts.pool_locked_pool_id` set at the first batch, each decision as `transactions(source=pool, status=pending, height, seq)` (decision 0004), the pool's audit records (deduplicated), and one audit row of kind `sync_block` per block with its height and hash (central has no block table: OPEN-066). A resend changes nothing. `SyncComplete` needs `final_height` to equal the stored last height, writes an audit row and calls `replay(conn, pool_id, now_ms)` if one is set (task 3). `DeviceHistory` is compared with the stored chain and recorded in the audit as `history_matches` or `history_unmatched`; it never adds transactions (OPEN-067).
+
+Shown by `pytest tests/central/test_sync_intake.py` (14 tests: the three Rust-made vectors in `contracts/test-vectors/sync-batches.json` — valid chain stored, broken Merkle root and forged vote refused with nothing stored — plus resend, resume, gap, unenrolled member, too few ballots, wrong pool id, outsider role change, SyncComplete, history) and `tests/central/test_ws.py::test_a_pool_member_uploads_a_chain_over_the_websocket_and_a_stranger_is_refused`.

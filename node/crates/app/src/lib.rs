@@ -5,6 +5,7 @@ pub mod launcher;
 pub mod mode;
 pub mod params;
 pub mod phase2_vectors;
+pub mod sync_vectors;
 mod roles;
 pub mod run_recorder;
 pub mod runtime;
