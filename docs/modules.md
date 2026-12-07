@@ -123,7 +123,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 10
 - **Open items:** 037, 063, 064
 - **Consult:** Unassigned
-- **Status:** phase 4 task 2 done: central link (health, WebSocket call), enrolment and balance refresh client; phase 5 task 1 done: batch sizing (`next_batch`), chain upload with resume (`SyncEngine::run_primary`), device history chunks (`build_history`), history upload; central side not built yet (task 2)
+- **Status:** phase 4 task 2 done: central link (health, WebSocket call), enrolment and balance refresh client; phase 5 task 1 done: batch sizing (`next_batch`), chain upload with resume (`SyncEngine::run_primary`), device history chunks (`build_history`), history upload; the central side is `central/sync_intake`
 
 ## `backend/node/crates/audit`
 - **Purpose:** Node event logging
@@ -172,9 +172,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Node code
 - **May depend on:** Contracts, central records
 - **Decisions:** 4.5
-- **Open items:** 014, 015
+- **Open items:** 014, 015, 068
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 5 task 3 done: `replay_pool` (master 8.5 replay, flags, holds, lock release); open items 068
 
 ## `backend/central/review`
 - **Purpose:** Conflict review

@@ -22,6 +22,7 @@ from central.processing.transactions import TransactionService
 from central.records.api import build_router
 from central.records.keys import KeyManager
 from central.records.repo import Records
+from central.revalidation.replay import replay_pool
 from central.sync_intake.intake import SyncIntake
 
 log = logging.getLogger("bitmesh.central")
@@ -43,7 +44,7 @@ def create_app(config: Config, mode: Mode, records: Records, keys: KeyManager, e
     enrolment = EnrolmentService(keys, records, config, mode)
     services = ws.Services(records=records, keys=keys, enrolment=enrolment, config=config, mode=mode,
                              transactions=TransactionService(keys, records, config),
-                             sync=SyncIntake(records, config, mode))
+                             sync=SyncIntake(records, config, mode, replay=lambda conn, pool_id, now: replay_pool(conn, pool_id, now, config, records)))
     handler_table = ws.default_handlers() if handlers is None else handlers
     app.state.services = services
     app.state.engine = engine

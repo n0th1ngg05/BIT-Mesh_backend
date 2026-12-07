@@ -100,6 +100,11 @@ class Records:
             raise KeyError(address)
         return _account(row)
 
+    def lock_account_if_any(self, conn: Connection, address: bytes) -> Account | None:
+        """Like `lock_account` (row locked `FOR UPDATE`) but `None` for an unknown address."""
+        row = conn.execute(select(schema.accounts).where(schema.accounts.c.address == address).with_for_update()).first()
+        return None if row is None else _account(row)
+
     def upsert_account(self, conn: Connection, a: Account) -> None:
         from sqlalchemy.dialects.postgresql import insert
 
@@ -284,6 +289,43 @@ class Records:
             q = q.where(schema.audit.c.kind == kind)
         return [AuditRow(int(r.id), None if r.pool_id is None else bytes(r.pool_id), r.kind, int(r.time_ms),
                          None if r.subject is None else bytes(r.subject), r.detail) for r in conn.execute(q)]
+
+    # ------------------------------------------------------------ replay, holds and reviews (phase 5)
+    def list_pool_transactions(self, conn: Connection, pool_id: bytes, status: str | None = None) -> list[TransactionRow]:
+        """In replay order: block height, then decision seq."""
+        q = select(schema.transactions).where(schema.transactions.c.pool_id == pool_id).order_by(
+            schema.transactions.c.height, schema.transactions.c.seq)
+        if status is not None:
+            q = q.where(schema.transactions.c.status == status)
+        return [self._tx(r) for r in conn.execute(q)]
+
+    def set_transaction_status(self, conn: Connection, tx_id: bytes, status: str) -> None:
+        conn.execute(update(schema.transactions).where(schema.transactions.c.tx_id == tx_id).values(status=status))
+
+    def insert_review(self, conn: Connection, tx_id: bytes, reason: str, created_ms: int) -> int:
+        res = conn.execute(schema.reviews.insert().values(tx_id=tx_id, reason=reason, state="open", notes="", created_ms=created_ms)
+                           .returning(schema.reviews.c.id))
+        return int(res.scalar_one())
+
+    def insert_hold(self, conn: Connection, address: bytes, amount: int, tx_id: bytes) -> int:
+        res = conn.execute(schema.holds.insert().values(address=address, amount=amount, tx_id=tx_id, active=True).returning(schema.holds.c.id))
+        return int(res.scalar_one())
+
+    def release_holds(self, conn: Connection, tx_id: bytes) -> int:
+        res = conn.execute(update(schema.holds).where((schema.holds.c.tx_id == tx_id) & schema.holds.c.active).values(active=False))
+        return int(res.rowcount)
+
+    def active_holds(self, conn: Connection, address: bytes) -> int:
+        from sqlalchemy import func
+
+        v = conn.execute(select(func.coalesce(func.sum(schema.holds.c.amount), 0)).where(
+            (schema.holds.c.address == address) & schema.holds.c.active)).scalar()
+        return int(v)
+
+    def spendable(self, conn: Connection, address: bytes) -> int:
+        """Balance minus the amounts on hold (never below zero)."""
+        a = self.get_account(conn, address)
+        return 0 if a is None else max(a.balance - self.active_holds(conn, address), 0)
 
     # ------------------------------------------------------------ keys
     def insert_key(self, conn: Connection, key_id: bytes, kind: str, public_key: bytes, private_key_path: str,

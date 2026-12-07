@@ -61,7 +61,7 @@ class TransactionService:
             return reject(POOL_LOCKED)
         if nonce != s.last_nonce + 1:
             return reject(BAD_NONCE)
-        if s.balance < amount:
+        if self.records.spendable(conn, sender) < amount:  # balance minus amounts on hold (phase 5)
             return reject(INSUFFICIENT_BALANCE)
         if amount == 0:
             return reject(ZERO_AMOUNT)
