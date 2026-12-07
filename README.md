@@ -26,7 +26,7 @@ Proposal-based values are **pending team review** (decision 0002). Performance t
 | Why is it built this way? | [Decisions](docs/decisions/), [design](docs/design/) |
 
 ## Getting started
-Needs Rust (stable), Python 3.11+, PostgreSQL 15+ and later Node 20+ (full step-by-step in [installation](docs/reference/installation.md); more in
+Needs Rust (stable), Python 3.11+, PostgreSQL 15+ and later Node 20+ (whole-project install guide, all phases: [installation](docs/reference/installation.md); more in
 [operations](docs/reference/operations.md)). From this folder:
 ```bash
 export CARGO_TARGET_DIR=$HOME/bitmesh-target                          # keep build output out of OneDrive
