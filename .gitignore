@@ -7,3 +7,4 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 _to_delete/
+relay/firmware/test-host/build/
