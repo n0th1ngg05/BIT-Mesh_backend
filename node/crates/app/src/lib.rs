@@ -4,6 +4,7 @@ pub mod control_api;
 pub mod launcher;
 pub mod mode;
 pub mod params;
+pub mod platform;
 pub mod phase2_vectors;
 pub mod sync_vectors;
 mod roles;

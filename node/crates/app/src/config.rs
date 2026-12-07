@@ -44,31 +44,40 @@ fn flatten(prefix: &str, table: &toml::Table, out: &mut BTreeMap<String, toml::V
     }
 }
 
-fn read_toml(path: &Path) -> Result<BTreeMap<String, toml::Value>, ConfigError> {
-    let shown = path.display().to_string();
-    let text = std::fs::read_to_string(path).map_err(|_| ConfigError::Unreadable(shown.clone()))?;
-    let table: toml::Table = text.parse().map_err(|e: toml::de::Error| ConfigError::BadToml(shown, e.to_string()))?;
+fn parse_toml(shown: &str, text: &str) -> Result<BTreeMap<String, toml::Value>, ConfigError> {
+    let table: toml::Table = text.parse().map_err(|e: toml::de::Error| ConfigError::BadToml(shown.to_string(), e.to_string()))?;
     let mut flat = BTreeMap::new();
     flatten("", &table, &mut flat);
     Ok(flat)
 }
 
-pub fn load_config(dir: &Path, mode: Mode, overrides: Option<&Path>) -> Result<Config, ConfigError> {
-    let mut values = read_toml(&dir.join("baseline.toml"))?;
-    for (key, value) in read_toml(&dir.join("working.toml"))? {
+fn read_toml(path: &Path) -> Result<BTreeMap<String, toml::Value>, ConfigError> {
+    let shown = path.display().to_string();
+    let text = std::fs::read_to_string(path).map_err(|_| ConfigError::Unreadable(shown.clone()))?;
+    parse_toml(&shown, &text)
+}
+
+/// Merge order of master section 9: baseline, then working (no repeated key), then the overrides (testbench only;
+/// production ignores them with a warning and never reads them).
+fn assemble(
+    mode: Mode,
+    baseline: BTreeMap<String, toml::Value>,
+    working: BTreeMap<String, toml::Value>,
+    overrides: Option<(String, &dyn Fn() -> Result<BTreeMap<String, toml::Value>, ConfigError>)>,
+) -> Result<Config, ConfigError> {
+    let mut values = baseline;
+    for (key, value) in working {
         if values.contains_key(&key) {
             return Err(ConfigError::RepeatedKey(key));
         }
         values.insert(key, value);
     }
     let mut config = Config { mode, values, overrides_applied: BTreeMap::new(), warnings: Vec::new() };
-    if let Some(path) = overrides {
+    if let Some((shown, read)) = overrides {
         match mode {
-            Mode::Production => config
-                .warnings
-                .push(format!("BITMESH_OVERRIDES ({}) ignored in production mode", path.display())),
+            Mode::Production => config.warnings.push(format!("BITMESH_OVERRIDES ({shown}) ignored in production mode")),
             Mode::Testbench => {
-                for (key, value) in read_toml(path)? {
+                for (key, value) in read()? {
                     if !config.values.contains_key(&key) {
                         return Err(ConfigError::UnknownOverride(key));
                     }
@@ -79,6 +88,40 @@ pub fn load_config(dir: &Path, mode: Mode, overrides: Option<&Path>) -> Result<C
         }
     }
     Ok(config)
+}
+
+pub fn load_config(dir: &Path, mode: Mode, overrides: Option<&Path>) -> Result<Config, ConfigError> {
+    let baseline = read_toml(&dir.join("baseline.toml"))?;
+    let working = read_toml(&dir.join("working.toml"))?;
+    let read_overrides = |path: &Path| {
+        let path = path.to_path_buf();
+        move || read_toml(&path)
+    };
+    match overrides {
+        Some(path) => {
+            let f = read_overrides(path);
+            assemble(mode, baseline, working, Some((path.display().to_string(), &f)))
+        }
+        None => assemble(mode, baseline, working, None),
+    }
+}
+
+/// The same merge from file contents handed over by name (Android reads the folder out of the app's assets). The
+/// names are `baseline.toml` and `working.toml` (both required) and `overrides.toml` (optional, testbench only).
+pub fn load_config_from_contents(files: &[(String, String)], mode: Mode) -> Result<Config, ConfigError> {
+    let find = |name: &str| files.iter().find(|(n, _)| n == name).map(|(_, t)| t.as_str());
+    let parse = |name: &str| -> Result<BTreeMap<String, toml::Value>, ConfigError> {
+        parse_toml(name, find(name).ok_or_else(|| ConfigError::Unreadable(name.to_string()))?)
+    };
+    let baseline = parse("baseline.toml")?;
+    let working = parse("working.toml")?;
+    match find("overrides.toml") {
+        Some(text) => {
+            let f = || parse_toml("overrides.toml", text);
+            assemble(mode, baseline, working, Some(("overrides.toml".to_string(), &f)))
+        }
+        None => assemble(mode, baseline, working, None),
+    }
 }
 
 impl Config {

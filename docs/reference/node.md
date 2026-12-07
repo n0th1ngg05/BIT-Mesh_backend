@@ -168,3 +168,14 @@ posts a transaction to `/sim/tx` and gets `approved: true, seq: 1`. The sender i
 
 ## End-to-end reintegration tests (phase 5 task 5)
 `node/crates/app/tests/e2e_reintegration.rs` (feature `e2e`, run through `tools/with-postgres.sh`, one test at a time is safest): ten nodes against a real central. Passing, last run: (1) twenty pool transactions are settled at central and every node returns to central mode with balances summing to the credited total and no review; (2) an interrupted sync resumes where central stopped acknowledging (batch of one decision); (3) a member that spends at central before the chain arrives gets its pool decision flagged for review (OPEN-064, OPEN-070). A test helper retries a send for up to ten seconds while the pool key has not reached the sender (`pool key not received yet`).
+
+## Platform-neutral runtime API (`bitmesh_app::platform`, phase 8 task 1) [OPEN-102]
+
+For hosts that run one node (the Android app through the FFI crate). `start_node(NodeConfigInput, PlatformDeps) -> Result<NodeHandle, PlatformError>` is blocking.
+
+- `NodeConfigInput { mode, config_dir_contents: Vec<(name, text)>, data_dir, central_url, dashboard_url, root_pub: Option<Vec<u8>>, listen_port }`. File names: `baseline.toml`, `working.toml` (both required), `overrides.toml` (optional, testbench only). `central_url` and `dashboard_url` must be http(s). `root_pub` must be 33 bytes; production requires it.
+- `PlatformDeps { keys: Arc<dyn KeyStore>, battery: Arc<dyn BatteryInfo>, telemetry: Arc<dyn TelemetrySink> }`; `BatteryInfo::percent() -> u8` (values above 100 are clamped).
+- Start order: check input, load configuration (`config::load_config_from_contents`, same result as `load_config` on the folder), create `data_dir`, open `data_dir/node.db`, get the root key, enrol, start libp2p on `listen_port`, start the node. An error leaves nothing running.
+- `NodeHandle`: `address`, `submit_tx(receiver, amount)`, `status()`, `recent_txs()` (own transactions from the node's database, newest first), `stop()`, `stopped()`. Dropping stops the node. Calls block: call them from a worker thread.
+- Errors: `PlatformError::{Input, Config, Storage, Network, Runtime}`.
+- Verified by `tests/platform.rs` (9 tests: configuration equality with the folder loader, missing/bad/repeated files, overrides in both modes, input checks, unreachable central, unusable data folder, battery clamp, recent transactions). A start that succeeds (central, enrolment, network) is not tested yet: it is part of the final test pass.

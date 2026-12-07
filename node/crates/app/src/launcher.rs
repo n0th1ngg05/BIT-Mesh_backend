@@ -9,7 +9,7 @@ use bitmesh_audit::HttpTelemetrySink;
 use bitmesh_auth::certs::TrustAnchor;
 use bitmesh_auth::KeyStore;
 use bitmesh_auth::standins::SoftwareKeyStore;
-use bitmesh_contracts::{Address, CentralLink, Clock, PublicKeyBytes, SystemClock};
+use bitmesh_contracts::{Address, CentralLink, Clock, SystemClock};
 use bitmesh_network::conditions::{ConditionedCentral, ConditionedNetwork, ConditionsHandle};
 use bitmesh_network::{Libp2pNetwork, NetConfig};
 use bitmesh_storage::SqliteStore;
@@ -159,22 +159,7 @@ pub struct Launched {
 }
 
 async fn fetch_root_key(client: &reqwest::Client, central: &str) -> Result<TrustAnchor, LauncherError> {
-    let mut last = String::new();
-    for _ in 0..20 {
-        match client.get(format!("{central}/root-key")).send().await {
-            Ok(r) if r.status().is_success() => {
-                let v: serde_json::Value = r.json().await.map_err(|e| LauncherError::Start(format!("root key: {e}")))?;
-                let hex = v["root_key"].as_str().unwrap_or_default().trim_start_matches("0x").to_string();
-                let bytes: Vec<u8> = (0..hex.len() / 2).filter_map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect();
-                let arr: [u8; 33] = bytes.try_into().map_err(|_| LauncherError::Start(format!("central sent a root key that is not 33 bytes: {hex:?}")))?;
-                return Ok(TrustAnchor { root_key: PublicKeyBytes(arr) });
-            }
-            Ok(r) => last = format!("central answered {} to /root-key", r.status()),
-            Err(e) => last = e.to_string(),
-        }
-        tokio::time::sleep(Duration::from_millis(500)).await;
-    }
-    Err(LauncherError::Start(format!("central at {central} gave no root key: {last}")))
+    crate::platform::fetch_root_key(client, central).await.map_err(LauncherError::Start)
 }
 
 async fn credit(client: &reqwest::Client, env: &LauncherEnv, address: &Address, amount: u64) -> Result<(), LauncherError> {
