@@ -30,9 +30,12 @@ bitmesh-dashboard = "dashboard.app:main"
 packages = [
     "central", "central.processing", "central.sync_intake", "central.revalidation", "central.review",
     "central.records",
-    "dashboard", "dashboard.monitoring", "dashboard.controls",
+    "dashboard", "dashboard.monitoring", "dashboard.controls", "dashboard.controls.scenarios",
     "bitmesh_contracts",
 ]
+
+[tool.setuptools.package-data]
+"dashboard.controls.scenarios" = ["*.json"]
 
 [tool.setuptools.package-dir]
 "" = "."

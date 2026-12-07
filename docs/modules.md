@@ -212,9 +212,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Simulation in production; editing records
 - **May depend on:** Contracts
 - **Decisions:** Rule 4, modes
-- **Open items:** 036, 038, 040, 072, 074, 075
+- **Open items:** 036, 038, 040, 072, 074, 075, 097
 - **Consult:** Unassigned
-- **Status:** phase 6 tasks 1 and 4 done (testbench conditions, launcher forwarding, credit, run recording: `testbench.py`, `runs.py`); task 1:: bearer tokens and roles (`auth.py`), service skeleton and `/api/status` (`dashboard/app.py`), production gate for `/api/testbench/*`
+- **Status:** phase 7 task 2 done: scenario schema and runner (`scenarios/schema.json`, `scenarios/runner.py`, `bitmesh-dashboard run-scenario`); phase 6 tasks 1 and 4 done (testbench conditions, launcher forwarding, credit, run recording: `testbench.py`, `runs.py`); task 1:: bearer tokens and roles (`auth.py`), service skeleton and `/api/status` (`dashboard/app.py`), production gate for `/api/testbench/*`
 
 ## `backend/relay`
 - **Purpose:** ESP32 + LoRa prototype relay

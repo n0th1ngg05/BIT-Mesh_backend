@@ -103,7 +103,13 @@ def build_from_env(env) -> FastAPI:
 
 
 def main() -> None:
-    """`bitmesh-dashboard`: read the environment and serve on port 8200."""
+    """`bitmesh-dashboard`: read the environment and serve on port 8200; `bitmesh-dashboard run-scenario <file>` runs a scenario instead."""
+    import sys
+
+    if len(sys.argv) > 1 and sys.argv[1] == "run-scenario":  # phase 7: `bitmesh-dashboard run-scenario <file> [--label L]`
+        from dashboard.controls.scenarios.runner import run_scenario_cli
+
+        raise SystemExit(run_scenario_cli(sys.argv[2:], os.environ))
     import uvicorn
 
     logging.basicConfig(level=logging.INFO)
