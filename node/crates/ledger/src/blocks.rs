@@ -63,6 +63,11 @@ impl BlockBuilder {
         self.pending.push(d);
     }
 
+    /// Decisions waiting for a block.
+    pub fn pending_len(&self) -> usize {
+        self.pending.len()
+    }
+
     pub fn due(&self, now_ms: u64) -> bool {
         !self.pending.is_empty()
             && (self.pending.len() >= self.max_decisions || now_ms.saturating_sub(self.window_start_ms) >= self.interval_ms)

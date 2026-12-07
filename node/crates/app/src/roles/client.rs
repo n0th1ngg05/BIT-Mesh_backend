@@ -63,6 +63,7 @@ impl Node {
         }
         let (otx, orx) = oneshot::channel();
         c.outcomes.insert(id, otx);
+        let _ = self.store.put_my_tx(&id, bitmesh_storage::TxDirection::Sent, "pending", &tx);
         let validators: Vec<Address> = c.roles.validators.iter().copied().collect();
         let (primary, relayers) = (c.roles.primary, c.roles.relayers.iter().copied().collect::<Vec<_>>());
         let net = self.net.clone();
@@ -164,6 +165,13 @@ impl Node {
             Ok(ApplyOutcome::Applied) | Ok(ApplyOutcome::Released) => {
                 c.decisions.insert(d.seq, d.clone());
                 let _ = self.store.put_decision(&d);
+                // my own transactions are kept with their outcome for the history upload [OPEN-052]
+                let status = if d.approved { "approved" } else { "rejected" };
+                if d.tx.body.sender == self.me {
+                    let _ = self.store.put_my_tx(&id, bitmesh_storage::TxDirection::Sent, status, &d.tx);
+                } else if d.tx.body.receiver == self.me {
+                    let _ = self.store.put_my_tx(&id, bitmesh_storage::TxDirection::Received, status, &d.tx);
+                }
                 for a in [d.tx.body.sender, d.tx.body.receiver] {
                     if let Some(s) = c.ledger.account(&a) {
                         let _ = self.store.save_account(&a, &StoredAccount { balance: s.balance, last_nonce: s.last_nonce, pending_tx: s.pending, session_spent: s.session_spent });

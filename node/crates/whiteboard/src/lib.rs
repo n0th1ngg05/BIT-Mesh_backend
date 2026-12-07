@@ -16,6 +16,8 @@ mod directory;
 mod failover;
 mod primary;
 
+pub use primary::KIND_BLOCK;
+
 /// Timing and size parameters (master 8.3, 8.4; keys `consensus.*`, `whiteboard.*`, `clock.*`, `block.*`).
 #[derive(Debug, Clone)]
 pub struct WbParams {
@@ -194,6 +196,20 @@ impl Whiteboard {
     /// received.
     pub fn cut_block(&mut self, ks: &dyn bitmesh_auth::KeyStore, now_ms: u64, prev: Option<&Block>) -> Vec<Action> {
         self.primary_cut_block(ks, now_ms, prev)
+    }
+
+    /// Cut blocks until no decision is waiting, whatever the interval says (phase 5: before the pool chain is uploaded,
+    /// every decision must be in a block). Empty when nothing is pending or this is not the primary.
+    pub fn flush_blocks(&mut self, ks: &dyn bitmesh_auth::KeyStore, now_ms: u64) -> Vec<Action> {
+        let mut out = vec![];
+        while self.primary_mode && self.builder.pending_len() > 0 {
+            let step = self.primary_cut_block(ks, now_ms, None);
+            if step.is_empty() {
+                break;
+            }
+            out.extend(step);
+        }
+        out
     }
 
     pub fn is_primary(&self) -> bool {

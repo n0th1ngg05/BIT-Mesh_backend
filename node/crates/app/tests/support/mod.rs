@@ -1,7 +1,7 @@
 //! Test support for the node runtime: an in-process central server (`FakeCentral`) and a cluster of nodes on an
 //! in-memory network with the testbench condition layer.
 #![allow(dead_code)]
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -17,7 +17,7 @@ use bitmesh_auth::standins::{SoftwareKeyStore, TestIssuer};
 use bitmesh_auth::{seal_envelope, KeyStore};
 use bitmesh_contracts::{
     address_from_key, Address, BalanceCertRequest, BalanceCertResponse, CentralLink, CentralTxReceipt, CentralTxSubmit, Clock, EnrolRequest,
-    EnrolResponse, Envelope, Hash32, MsgType, NetError, SystemClock,
+    EnrolResponse, Envelope, ErrorMsg, Hash32, MsgType, NetError, SyncAck, SyncBatch, SyncComplete, SystemClock, DeviceHistory,
 };
 use bitmesh_network::conditions::{ConditionedCentral, ConditionedNetwork, Conditions, ConditionsHandle};
 use bitmesh_network::mem::{MemHub, MemNetwork};
@@ -37,6 +37,12 @@ pub struct FakeCentral {
     keystores: Mutex<HashMap<Address, Arc<SoftwareKeyStore>>>,
     accounts: Mutex<HashMap<Address, (u64, u64)>>,
     pub issued: Mutex<u64>,
+    /// Phase 5: what the fake central keeps from pool syncs.
+    locked: Mutex<HashSet<Address>>,
+    pub batches: Mutex<Vec<SyncBatch>>,
+    pub completes: Mutex<Vec<SyncComplete>>,
+    pub histories: Mutex<Vec<DeviceHistory>>,
+    applied: Mutex<HashSet<Hash32>>,
 }
 
 impl FakeCentral {
@@ -48,6 +54,11 @@ impl FakeCentral {
             keystores: Mutex::new(HashMap::new()),
             accounts: Mutex::new(HashMap::new()),
             issued: Mutex::new(0),
+            locked: Mutex::new(HashSet::new()),
+            batches: Mutex::new(vec![]),
+            completes: Mutex::new(vec![]),
+            histories: Mutex::new(vec![]),
+            applied: Mutex::new(HashSet::new()),
         })
     }
 
@@ -71,7 +82,8 @@ impl FakeCentral {
         let (balance, nonce) = *self.accounts.lock().unwrap().get(&a).expect("known account");
         let mut n = self.issued.lock().unwrap();
         *n += 1;
-        self.issuer.balance_cert(a, balance, nonce, SystemClock.now_ms() + *n, false, vec![])
+        let in_pool = self.locked.lock().unwrap().contains(&a);
+        self.issuer.balance_cert(a, balance, nonce, SystemClock.now_ms() + *n, in_pool, vec![])
     }
 
     fn reply(&self, t: MsgType, payload: Vec<u8>) -> Envelope {
@@ -136,6 +148,51 @@ impl CentralLink for FakeCentral {
                     balance_cert: self.balance_cert(b.sender),
                 };
                 Ok(self.reply(MsgType::CentralTxReceipt, rc.as_ssz_bytes()))
+            }
+            MsgType::SyncBatch => {
+                let b = SyncBatch::from_ssz_bytes(env.payload.as_slice()).map_err(|e| NetError::BadFrame(format!("{e:?}")))?;
+                let up_to = b.blocks.last().map(|x| x.height).unwrap_or(b.from_height.saturating_sub(1));
+                let pool_id = b.pool_info.pool_id;
+                self.locked.lock().unwrap().extend(b.pool_info.members.iter().copied());
+                let mut all = self.batches.lock().unwrap();
+                if !all.iter().any(|x| x.from_height == b.from_height && x.blocks.len() == b.blocks.len() && !b.blocks.is_empty()) {
+                    all.push(b);
+                }
+                Ok(self.reply(MsgType::SyncAck, SyncAck { pool_id, up_to_height: up_to }.as_ssz_bytes()))
+            }
+            MsgType::SyncComplete => {
+                let done = SyncComplete::from_ssz_bytes(env.payload.as_slice()).map_err(|e| NetError::BadFrame(format!("{e:?}")))?;
+                // replay: approved decisions in block order, each once
+                let batches = self.batches.lock().unwrap().clone();
+                let mut blocks: Vec<_> = batches.iter().flat_map(|b| b.blocks.iter().cloned()).collect();
+                blocks.sort_by_key(|b| b.height);
+                for d in blocks.iter().flat_map(|b| b.decisions.iter()) {
+                    let id = bitmesh_contracts::tx_id(&d.tx.body);
+                    if d.approved && self.applied.lock().unwrap().insert(id) {
+                        let mut acc = self.accounts.lock().unwrap();
+                        let amount = d.tx.body.amount;
+                        if let Some(s) = acc.get_mut(&d.tx.body.sender) {
+                            s.0 = s.0.saturating_sub(amount);
+                            s.1 = d.tx.body.nonce;
+                        }
+                        if let Some(r) = acc.get_mut(&d.tx.body.receiver) {
+                            r.0 += amount;
+                        }
+                    }
+                }
+                if let Some(b) = batches.first() {
+                    let mut locked = self.locked.lock().unwrap();
+                    for m in b.pool_info.members.iter() {
+                        locked.remove(m);
+                    }
+                }
+                self.completes.lock().unwrap().push(done);
+                Ok(self.reply(MsgType::ErrorMsg, ErrorMsg { code: 0, detail: bitmesh_contracts::ByteList::new(vec![]).unwrap() }.as_ssz_bytes()))
+            }
+            MsgType::DeviceHistory => {
+                let h = DeviceHistory::from_ssz_bytes(env.payload.as_slice()).map_err(|e| NetError::BadFrame(format!("{e:?}")))?;
+                self.histories.lock().unwrap().push(h);
+                Ok(self.reply(MsgType::ErrorMsg, ErrorMsg { code: 0, detail: bitmesh_contracts::ByteList::new(vec![]).unwrap() }.as_ssz_bytes()))
             }
             _ => Err(NetError::Refused("not supported by the fake".into())),
         }

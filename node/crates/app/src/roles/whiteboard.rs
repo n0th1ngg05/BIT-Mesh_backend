@@ -117,13 +117,19 @@ impl Node {
         let Some(c) = self.ctx.as_mut() else { return vec![self.ok_reply(4)] };
         let Some(wb) = c.wb.as_mut() else { return vec![self.ok_reply(2)] };
         let Ok(update) = ReplicaUpdate::from_ssz_bytes(env.payload.as_slice()) else { return vec![self.ok_reply(1)] };
+        let block = (update.kind == bitmesh_whiteboard::KIND_BLOCK).then(|| crate::roles::sync::block_of(update.body.as_slice())).flatten();
         let actions = wb.handle(WbEvent::Replica { from, update }, now);
         let mut replies = vec![];
         let mut rest = vec![];
         for a in actions {
             match a {
                 Action::SendAck { ack, .. } => replies.push(self.seal(MsgType::ReplicaAck, ack.as_ssz_bytes())),
-                Action::AckBlock { ack, .. } => replies.push(self.seal(MsgType::BlockAck, ack.as_ssz_bytes())),
+                Action::AckBlock { ack, .. } => {
+                    if let Some(b) = &block {
+                        let _ = self.store.put_block(b);
+                    }
+                    replies.push(self.seal(MsgType::BlockAck, ack.as_ssz_bytes()));
+                }
                 other => rest.push(other),
             }
         }
@@ -198,6 +204,11 @@ impl Node {
                     self.apply_decision(decision);
                 }
                 Action::Replicate { to, update } => {
+                    if update.kind == bitmesh_whiteboard::KIND_BLOCK {
+                        if let Some(b) = crate::roles::sync::block_of(update.body.as_slice()) {
+                            let _ = self.store.put_block(&b);
+                        }
+                    }
                     let env = self.seal(MsgType::ReplicaUpdate, update.as_ssz_bytes());
                     for peer in to {
                         let (net, e, tx) = (self.net.clone(), env.clone(), self.int_tx.clone());

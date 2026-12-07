@@ -327,6 +327,25 @@ fn blocks_are_cut_on_the_interval_and_replicated_and_backups_acknowledge() {
 }
 
 #[test]
+fn flush_blocks_cuts_every_pending_decision_before_the_interval_is_up() {
+    let f = Fx::new();
+    let mut p = f.wb(4);
+    for (n, tx) in [f.tx(1, 7, 8), f.tx(2, 7, 8)].iter().enumerate() {
+        request(&mut p, tx, T0 + n as u64);
+        for v in 0..3 {
+            p.handle(WbEvent::Vote(f.vote(v, tx, true)), T0 + 10);
+        }
+    }
+    assert!(!p.handle(WbEvent::Tick, T0 + 100).iter().any(|a| matches!(a, Action::BuildBlock)), "the interval is not up");
+    let out = p.flush_blocks(&f.keys[4], T0 + 100);
+    let (_, upd) = replicas(&out).into_iter().find(|(_, u)| u.kind == 3).expect("block replicated");
+    let block = Block::from_ssz_bytes(upd.body.as_slice()).unwrap();
+    assert_eq!((block.height, block.decisions.len()), (1, 2));
+    assert!(p.flush_blocks(&f.keys[4], T0 + 200).is_empty(), "nothing left to flush");
+    assert!(f.wb(5).flush_blocks(&f.keys[5], T0 + 200).is_empty(), "a backup cuts nothing");
+}
+
+#[test]
 fn timing_messages_and_roles() {
     let f = Fx::new();
     let mut p = f.wb(4);

@@ -28,6 +28,8 @@ pub struct RuntimeParams {
     /// Gossip has no history, so reports, member sets and ballots are sent again at this interval while a pool is
     /// being formed [OPEN-060]. No configuration key exists for it.
     pub repeat_ms: u64,
+    /// `sync.batch_decisions` (P-37): decisions per `SyncBatch`.
+    pub sync_batch_decisions: usize,
 }
 
 fn ms(seconds: u64) -> u64 {
@@ -96,6 +98,7 @@ impl RuntimeParams {
             bench_score: 1000,
             decision_wait_ms: c.get_u64("consensus.vote_deadline_ms")? * 3 + 2000,
             repeat_ms: 1000,
+            sync_batch_decisions: c.get_u64("sync.batch_decisions")? as usize,
         })
     }
 

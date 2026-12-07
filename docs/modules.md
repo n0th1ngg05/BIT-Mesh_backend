@@ -121,9 +121,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Central revalidation
 - **May depend on:** Contracts, interfaces
 - **Decisions:** 10
-- **Open items:** 037
+- **Open items:** 037, 063, 064
 - **Consult:** Unassigned
-- **Status:** phase 4 task 2 done: central link (health, WebSocket call), enrolment and balance refresh client; batching and history upload not started (phase 5)
+- **Status:** phase 4 task 2 done: central link (health, WebSocket call), enrolment and balance refresh client; phase 5 task 1 done: batch sizing (`next_batch`), chain upload with resume (`SyncEngine::run_primary`), device history chunks (`build_history`), history upload; central side not built yet (task 2)
 
 ## `backend/node/crates/audit`
 - **Purpose:** Node event logging

@@ -26,6 +26,7 @@ use tokio_util::sync::CancellationToken;
 use crate::config::Config;
 use crate::mode::Mode;
 use crate::params::RuntimeParams;
+use crate::roles::sync::SyncState;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RuntimeError {
@@ -106,6 +107,11 @@ pub(crate) enum Internal {
     ReplicaReply { from: Address, envs: Vec<Envelope> },
     FetchedDecisions(Vec<Envelope>),
     CentralTxDone { reply: oneshot::Sender<TxOutcome>, outcome: TxOutcome, cert: Option<Box<BalanceCertificate>> },
+    /// Phase 5: the sync tasks report back [OPEN-063].
+    SyncProgress(u64),
+    ChainSynced(u64),
+    HistoryDone,
+    SyncFailed(String),
 }
 
 #[derive(Clone)]
@@ -218,6 +224,7 @@ pub(crate) struct Node {
     pub last_ballot_pub_ms: u64,
     pub last_member_set: Option<Envelope>,
     pub last_repeat_ms: u64,
+    pub sync: SyncState,
 }
 
 fn kv_get<T: Decode>(store: &dyn NodeStore, key: &str) -> Option<T> {
@@ -319,6 +326,7 @@ pub async fn start_node(deps: NodeDeps, shutdown: CancellationToken) -> Result<N
         last_ballot_pub_ms: 0,
         last_member_set: None,
         last_repeat_ms: 0,
+        sync: SyncState::default(),
     };
     node.resume(now);
     let stop = shutdown.child_token();
@@ -466,6 +474,11 @@ impl Node {
         {
             self.refresh_balance();
         }
+        // while reintegrating the certificate is asked for again and again: `in_pool = false` says the pool is settled [OPEN-063]
+        if self.pool.mode == PoolMode::Reintegrating && !self.refresh_inflight && now.saturating_sub(self.last_balance_ms) >= self.cfg.repeat_ms {
+            self.refresh_balance();
+        }
+        self.sync_tick();
         if self.remeasure_pending {
             self.remeasure_pending = false;
             self.feed(PoolEvent::MeasurementsRefreshed);
@@ -565,11 +578,12 @@ impl Node {
                     let _ = self.store.put_kv("balance_cert", &cert.as_ssz_bytes());
                     let in_pool = cert.in_pool;
                     self.balance_cert = *cert;
-                    if !in_pool && self.pool.mode == PoolMode::Pooled {
+                    if !in_pool && self.pool.mode == PoolMode::Reintegrating {
                         self.feed(PoolEvent::BalanceCertInPoolFalse);
                     }
                 }
             }
+            i @ (Internal::SyncProgress(_) | Internal::ChainSynced(_) | Internal::HistoryDone | Internal::SyncFailed(_)) => self.on_sync_internal(i),
             Internal::PeerFailed(a) => self.peer_failed(a),
             Internal::PeerOk(a) => self.peer_ok(a),
             Internal::ReplicaReply { from, envs } => self.on_replica_reply(from, envs),
@@ -648,10 +662,7 @@ impl Node {
             }
             Action::Remeasure => self.remeasure_pending = true,
             Action::EnterPool(entry) => self.enter_pool(entry),
-            Action::StartReintegration => {
-                // Reintegration needs the sync of phase 5; until it is built the node stays locked in the pool.
-                self.tel(EventBody::SyncProgress { acked_height: 0 });
-            }
+            Action::StartReintegration => self.start_reintegration(),
             Action::ReturnCentral => self.leave_pool(),
             Action::Audit { kind, detail } => self.record_audit(kind, &detail, self.me),
             Action::Telemetry { kind, detail } => {
@@ -831,6 +842,7 @@ impl Node {
     }
 
     fn leave_pool(&mut self) {
+        self.sync.reset();
         if let Some(c) = self.ctx.take() {
             self.topics.leave_topic(Topic::Control(c.pool_id));
         }

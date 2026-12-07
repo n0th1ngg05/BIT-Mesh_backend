@@ -10,7 +10,8 @@ use ssz_types::VariableList;
 use crate::{Action, Pending, Publication, Whiteboard};
 
 pub(crate) const KIND_DECISION: u8 = 2;
-pub(crate) const KIND_BLOCK: u8 = 3;
+/// `ReplicaUpdate.kind` of a replicated block (master 6.2).
+pub const KIND_BLOCK: u8 = 3;
 pub(crate) const KIND_ROLE_CHANGE: u8 = 4;
 
 impl Whiteboard {
