@@ -5,6 +5,9 @@ use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use sha2::{Digest, Sha256};
 
+use bitmesh_contracts::Address;
+use rand::Rng;
+
 use crate::kdf::{hkdf, hkdf32};
 use crate::AuthError;
 
@@ -108,5 +111,45 @@ impl FrameCipher {
     pub fn force_rekey(&mut self) {
         self.send.rotate();
         self.recv.rotate();
+    }
+}
+
+/// Bytes both sides sign in `SessionHello` (domain `hello`) and use as the HKDF transcript:
+/// `initiator_eph ‖ responder_eph ‖ initiator_addr ‖ responder_addr` (master 7.2).
+pub fn hello_transcript(initiator_eph: &[u8; 32], responder_eph: &[u8; 32], initiator: &Address, responder: &Address) -> Vec<u8> {
+    let mut out = Vec::with_capacity(104);
+    out.extend_from_slice(initiator_eph);
+    out.extend_from_slice(responder_eph);
+    out.extend_from_slice(&initiator.0);
+    out.extend_from_slice(&responder.0);
+    out
+}
+
+/// A fresh X25519 key pair for one handshake.
+pub struct Ephemeral {
+    secret: x25519_dalek::StaticSecret,
+    public: [u8; 32],
+}
+
+impl Ephemeral {
+    pub fn new(rng: &mut impl Rng) -> Self {
+        let mut bytes = [0u8; 32];
+        rng.fill_bytes(&mut bytes);
+        let secret = x25519_dalek::StaticSecret::from(bytes);
+        let public = x25519_dalek::PublicKey::from(&secret).to_bytes();
+        Ephemeral { secret, public }
+    }
+
+    pub fn public(&self) -> [u8; 32] {
+        self.public
+    }
+
+    /// `X25519(own_eph, peer_eph)`; a peer key of small order (all-zero result) is refused.
+    pub fn agree(&self, peer: &[u8; 32]) -> Result<[u8; 32], AuthError> {
+        let shared = self.secret.diffie_hellman(&x25519_dalek::PublicKey::from(*peer));
+        if !shared.was_contributory() {
+            return Err(AuthError::BadKey);
+        }
+        Ok(shared.to_bytes())
     }
 }

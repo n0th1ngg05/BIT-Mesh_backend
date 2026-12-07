@@ -41,9 +41,13 @@ impl World {
     }
 
     async fn node(&self, seed: u8, bootstrap: Vec<String>) -> Node {
+        self.node_with(seed, bootstrap, NOW + 1_000_000_000, 1000, 600).await
+    }
+
+    async fn node_with(&self, seed: u8, bootstrap: Vec<String>, cert_expires_ms: u64, rekey_messages: u64, rekey_seconds: u64) -> Node {
         let ks = Arc::new(SoftwareKeyStore::from_secrets([seed; 32], [seed + 100; 32]));
-        let cert = self.issuer.device_cert(ks.as_ref(), NOW - 1000, NOW + 1_000_000_000);
-        let mut cfg = NetConfig::new(self.anchor(), self.clock.clone(), 30_000);
+        let cert = self.issuer.device_cert(ks.as_ref(), NOW - 1000, cert_expires_ms);
+        let mut cfg = NetConfig::new(self.anchor(), self.clock.clone(), 30_000, cert.clone(), self.issuer_cert.clone(), rekey_messages, rekey_seconds);
         cfg.enable_mdns = false;
         cfg.enable_quic = false;
         cfg.bootstrap = bootstrap;
@@ -145,6 +149,9 @@ async fn gossip_reaches_only_nodes_that_joined_the_topic() {
     a.net.dial(loopback_addr(&b).await);
     a.net.dial(loopback_addr(&c).await);
     b.net.dial(loopback_addr(&c).await);
+    // Channels with both, so the channel rule is not what keeps C out: only the topic subscription is.
+    a.net.establish(&b.addr).await.unwrap();
+    a.net.establish(&c.addr).await.unwrap();
     let pool = Hash32([6; 32]);
     let topic = Topic::Control(pool);
     a.net.join_topic(topic.clone());
@@ -176,12 +183,16 @@ async fn envelopes_from_unknown_or_forged_or_stale_senders_never_reach_the_appli
     b.net.learn_peer(&a.cert, &w.issuer_cert, &HashSet::new()).unwrap();
     let pool = Hash32([7; 32]);
 
-    // 1. unknown sender
-    let r = b.net.send(&a.addr, heartbeat(&w, &b, 1, pool)).await;
-    assert!(matches!(r, Err(NetError::Refused(_))), "unknown sender must be refused, got {r:?}");
+    // 1. a frame outside any channel, from a sender A has never seen, gets a plain refusal and no event
+    let mut body = vec![0u8];
+    body.extend_from_slice(&bitmesh_contracts::encode_frame(&heartbeat(&w, &b, 1, pool)));
+    let reply = b.net.exchange_raw_for_test(&a.addr, body).await.unwrap();
+    assert_eq!(reply[0], 0, "a refusal outside a channel is plain");
+    let envs = bitmesh_network::decode_envelopes(&reply[1..]).unwrap();
+    assert_eq!(envs[0].msg_type().unwrap(), MsgType::ErrorMsg);
 
-    // A learns B; now a forged signature must still be refused.
-    a.net.learn_peer(&b.cert, &w.issuer_cert, &HashSet::new()).unwrap();
+    // The handshake (first request) teaches A about B; a forged signature inside the channel is still refused.
+    b.net.establish(&a.addr).await.unwrap();
     let mut forged = heartbeat(&w, &b, 2, pool);
     forged.signature.0[5] ^= 0xff;
     let r = b.net.send(&a.addr, forged).await;
@@ -193,7 +204,7 @@ async fn envelopes_from_unknown_or_forged_or_stale_senders_never_reach_the_appli
     assert!(matches!(r, Err(NetError::Refused(_))), "stale envelope must be refused, got {r:?}");
 
     assert!(next_event(&mut a.rx, Duration::from_millis(500), |e| matches!(e, NetEvent::Request { .. })).await.is_none(), "a refused envelope reached the application");
-    assert!(a.net.stats().envelopes_dropped >= 3);
+    assert!(a.net.stats().envelopes_dropped >= 3, "dropped {}", a.net.stats().envelopes_dropped);
 
     // A good one still passes.
     let good = heartbeat(&w, &b, 4, pool);
@@ -213,4 +224,134 @@ async fn envelopes_from_unknown_or_forged_or_stale_senders_never_reach_the_appli
     );
     assert!(matches!(ev, Some(NetEvent::Request { .. })));
     assert!(sent.is_ok(), "{sent:?}");
+}
+
+// ---------------- task 4: secure channel ----------------
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_handshake_gives_both_sides_the_same_mac_key() {
+    let w = World::new();
+    let a = w.node(51, vec![]).await;
+    let b = w.node(52, vec![]).await;
+    introduce(&w, &a, &b).await;
+    assert!(a.net.session_mac_key(&b.addr).is_none(), "no session before the handshake");
+    a.net.establish(&b.addr).await.unwrap();
+    let (ka, kb) = (a.net.session_mac_key(&b.addr).unwrap(), b.net.session_mac_key(&a.addr).unwrap());
+    assert_eq!(ka, kb);
+    assert_ne!(ka, [0u8; 32]);
+    assert_eq!((a.net.session_count(), b.net.session_count()), (1, 1));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sealed_frame_without_a_session_is_refused_and_a_plain_one_too() {
+    let w = World::new();
+    let a = w.node(53, vec![]).await;
+    let b = w.node(54, vec![]).await;
+    introduce(&w, &a, &b).await;
+    for body in [vec![1u8, 9, 9, 9], vec![0u8, 1, 2, 3]] {
+        let reply = b.net.exchange_raw_for_test(&a.addr, body).await.unwrap();
+        assert_eq!(reply[0], 0, "refusal is plain");
+        let envs = bitmesh_network::decode_envelopes(&reply[1..]).unwrap();
+        assert_eq!(envs[0].msg_type().unwrap(), MsgType::ErrorMsg);
+    }
+    assert_eq!(a.net.session_count(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_peer_with_a_revoked_certificate_is_refused() {
+    let w = World::new();
+    let a = w.node(55, vec![]).await;
+    let b = w.node(56, vec![]).await;
+    introduce(&w, &a, &b).await;
+    a.net.peer_keys().set_revoked(HashSet::from([b.addr]));
+    let r = b.net.establish(&a.addr).await;
+    assert!(matches!(r, Err(NetError::Refused(_))), "got {r:?}");
+    assert_eq!((a.net.session_count(), b.net.session_count()), (0, 0));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_peer_with_an_expired_certificate_is_refused() {
+    let w = World::new();
+    let a = w.node(57, vec![]).await;
+    let b = w.node_with(58, vec![], NOW + 5_000, 1000, 600).await;
+    introduce(&w, &a, &b).await;
+    w.clock.advance(10_000); // B's certificate has now run out
+    let r = b.net.establish(&a.addr).await;
+    assert!(matches!(r, Err(NetError::Refused(_))), "got {r:?}");
+    assert_eq!(a.net.session_count(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tampered_ciphertext_closes_the_session() {
+    let w = World::new();
+    let mut a = w.node(59, vec![]).await;
+    let b = w.node(60, vec![]).await;
+    introduce(&w, &a, &b).await;
+    b.net.establish(&a.addr).await.unwrap();
+    assert_eq!(a.net.session_count(), 1);
+    let mut junk = vec![1u8];
+    junk.extend_from_slice(&[7u8; 64]); // right kind byte, not a valid ciphertext
+    let reply = b.net.exchange_raw_for_test(&a.addr, junk).await.unwrap();
+    assert_eq!(reply[0], 0, "the refusal is plain: the session is gone");
+    assert_eq!(a.net.session_count(), 0, "the responder closed the session");
+    assert!(next_event(&mut a.rx, Duration::from_millis(300), |e| matches!(e, NetEvent::Request { .. })).await.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn traffic_keeps_flowing_across_message_count_and_time_rekeys() {
+    let w = World::new();
+    let mut a = w.node_with(61, vec![], NOW + 1_000_000_000, 3, 600).await;
+    let b = w.node_with(62, vec![], NOW + 1_000_000_000, 3, 600).await;
+    introduce(&w, &a, &b).await;
+    let pool = Hash32([8; 32]);
+    let a_ks = a.ks.clone();
+    let clock = w.clock.clone();
+    let server = tokio::spawn(async move {
+        while let Some(ev) = a.rx.recv().await {
+            if let NetEvent::Request { reply, .. } = ev {
+                let env = seal_envelope(a_ks.as_ref(), MsgType::Heartbeat, clock.now_ms(), Heartbeat { pool_id: Hash32([8; 32]), seq: 1 }.as_ssz_bytes());
+                reply.reply(vec![env]);
+            }
+        }
+    });
+    for i in 0..10u64 {
+        let got = b.net.request(&a.addr, heartbeat(&w, &b, i, pool)).await.unwrap();
+        assert_eq!(got.len(), 1, "request {i}");
+    }
+    w.clock.advance(601_000); // past channel.rekey_seconds, but inside certificate validity
+    for i in 10..14u64 {
+        let got = b.net.request(&a.addr, heartbeat(&w, &b, i, pool)).await.unwrap();
+        assert_eq!(got.len(), 1, "request {i} after the time rekey");
+    }
+    assert_eq!(b.net.session_count(), 1, "one session carried everything");
+    server.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn control_gossip_is_only_accepted_from_peers_with_a_channel() {
+    let w = World::new();
+    let a = w.node(71, vec![]).await;
+    let mut b = w.node(72, vec![]).await;
+    introduce(&w, &a, &b).await;
+    a.net.dial(loopback_addr(&b).await);
+    let pool = Hash32([9; 32]);
+    let topic = Topic::Control(pool);
+    a.net.join_topic(topic.clone());
+    b.net.join_topic(topic.clone());
+    // No channel yet: B must drop A's control gossip however often A publishes.
+    for seq in 0..8u64 {
+        let _ = a.net.publish(topic.clone(), heartbeat(&w, &a, seq, pool));
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    assert!(next_event(&mut b.rx, Duration::from_millis(300), |e| matches!(e, NetEvent::Gossip { .. })).await.is_none(), "control gossip crossed without a channel");
+    a.net.establish(&b.addr).await.unwrap();
+    let mut got = None;
+    for seq in 100..140u64 {
+        let _ = a.net.publish(topic.clone(), heartbeat(&w, &a, seq, pool));
+        got = next_event(&mut b.rx, Duration::from_millis(500), |e| matches!(e, NetEvent::Gossip { .. })).await;
+        if got.is_some() {
+            break;
+        }
+    }
+    assert!(got.is_some(), "control gossip did not arrive after the channel was established");
 }

@@ -23,11 +23,12 @@ pub enum DropReason {
 pub struct PeerKeys {
     anchor: TrustAnchor,
     keys: RwLock<HashMap<Address, PublicKeyBytes>>,
+    revoked: RwLock<HashSet<Address>>,
 }
 
 impl PeerKeys {
     pub fn new(anchor: TrustAnchor) -> Self {
-        PeerKeys { anchor, keys: RwLock::new(HashMap::new()) }
+        PeerKeys { anchor, keys: RwLock::new(HashMap::new()), revoked: RwLock::new(HashSet::new()) }
     }
 
     pub fn key_of(&self, address: &Address) -> Option<PublicKeyBytes> {
@@ -37,9 +38,19 @@ impl PeerKeys {
     /// Checks the certificate chain and remembers the device's signing key.
     pub fn learn(&self, device: &DeviceCertificate, issuer: &IssuerCertificate, revoked: &HashSet<Address>, now_ms: u64) -> Result<(), DropReason> {
         verify_issuer(&self.anchor, issuer, now_ms).map_err(|_| DropReason::BadCertificate)?;
-        verify_device(&self.anchor, issuer, device, revoked, now_ms).map_err(|_| DropReason::BadCertificate)?;
+        let mut all_revoked = revoked.clone();
+        all_revoked.extend(self.revoked.read().expect("revoked lock").iter().copied());
+        verify_device(&self.anchor, issuer, device, &all_revoked, now_ms).map_err(|_| DropReason::BadCertificate)?;
         self.keys.write().expect("keys lock").insert(device.address, device.signing_key);
         Ok(())
+    }
+
+    /// Replaces the revocation list this node trusts (the newest one it has seen). Devices on it are refused from now
+    /// on and their remembered keys are dropped.
+    pub fn set_revoked(&self, revoked: HashSet<Address>) {
+        let mut keys = self.keys.write().expect("keys lock");
+        keys.retain(|address, _| !revoked.contains(address));
+        *self.revoked.write().expect("revoked lock") = revoked;
     }
 
     pub fn forget(&self, address: &Address) {

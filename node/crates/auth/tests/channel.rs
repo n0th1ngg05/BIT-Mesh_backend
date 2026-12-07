@@ -96,3 +96,36 @@ fn forced_rekey_must_happen_on_both_ends() {
     let c = a.encrypt(b"lost");
     assert_eq!(b.decrypt(&c), Err(AuthError::Decrypt));
 }
+
+// ---- phase 4, task 4: handshake helpers used by the network crate ----
+use bitmesh_auth::channel::{hello_transcript, Ephemeral};
+use bitmesh_contracts::Address;
+use rand::rngs::StdRng;
+use rand::SeedableRng;
+
+#[test]
+fn ephemeral_keys_agree_on_one_secret() {
+    let mut rng = StdRng::seed_from_u64(1);
+    let (a, b) = (Ephemeral::new(&mut rng), Ephemeral::new(&mut rng));
+    assert_ne!(a.public(), b.public());
+    assert_eq!(a.agree(&b.public()).unwrap(), b.agree(&a.public()).unwrap());
+}
+
+#[test]
+fn a_low_order_ephemeral_key_is_refused() {
+    let mut rng = StdRng::seed_from_u64(2);
+    let a = Ephemeral::new(&mut rng);
+    assert_eq!(a.agree(&[0u8; 32]), Err(AuthError::BadKey));
+}
+
+#[test]
+fn the_hello_transcript_is_the_four_fields_in_order() {
+    let (ie, re) = ([1u8; 32], [2u8; 32]);
+    let (ia, ra) = (Address([3; 20]), Address([4; 20]));
+    let t = hello_transcript(&ie, &re, &ia, &ra);
+    assert_eq!(t.len(), 32 + 32 + 20 + 20);
+    assert_eq!(&t[..32], &ie);
+    assert_eq!(&t[32..64], &re);
+    assert_eq!(&t[64..84], &ia.0);
+    assert_eq!(&t[84..], &ra.0);
+}

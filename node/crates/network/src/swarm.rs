@@ -4,15 +4,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use bitmesh_auth::{seal_envelope, KeyStore};
-use bitmesh_contracts::{decode_frame, Address, Clock, ErrorCode, ErrorMsg, MsgType, NetError};
+use bitmesh_auth::channel::{derive_channel_keys, hello_transcript, Ephemeral};
+use bitmesh_auth::{seal_envelope, verify, KeyStore};
+use bitmesh_contracts::{decode_frame, Address, Clock, DeviceCertificate, Envelope, ErrorCode, ErrorMsg, Hash32, IssuerCertificate, MsgType, NetError, SessionHello};
 use futures::StreamExt;
 use libp2p::swarm::behaviour::toggle::Toggle;
 use libp2p::swarm::{NetworkBehaviour, SwarmEvent};
 use libp2p::{gossipsub, identify, mdns, noise, request_response, tcp, yamux, Multiaddr, PeerId, StreamProtocol, Swarm, SwarmBuilder};
-use ssz::Encode;
+use ssz::{Decode, Encode};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::channel::{PendingResponder, Session, Sessions, KIND_PLAIN, KIND_SEALED, KIND_SEALED_REKEY};
 use crate::codec::{decode_envelopes, encode_envelopes, BytesCodec, MAX_WIRE_BYTES};
 use crate::events::{NetConfig, NetEvent, ReplyHandle, Subscribers, Topic};
 use crate::validate::PeerKeys;
@@ -44,6 +46,11 @@ pub(crate) struct Shared {
     pub keys: PeerKeys,
     pub max_offset_ms: u64,
     pub request_timeout: Duration,
+    pub sessions: Sessions,
+    pub device_cert: DeviceCertificate,
+    pub issuer_cert: IssuerCertificate,
+    pub rekey_messages: u64,
+    pub rekey_seconds: u64,
     pub subscribers: Subscribers,
     pub listen: Mutex<Vec<Multiaddr>>,
     pub peers: RwLock<HashMap<Address, PeerId>>,
@@ -62,10 +69,122 @@ impl Shared {
         });
     }
 
-    fn error_reply(&self, code: ErrorCode, detail: &str) -> Vec<u8> {
+    fn error_envelope(&self, code: ErrorCode, detail: &str) -> Envelope {
         let msg = ErrorMsg { code: code.code(), detail: bitmesh_contracts::ByteList::new(detail.as_bytes().to_vec()).unwrap_or_else(|_| bitmesh_contracts::ByteList::empty()) };
-        encode_envelopes(&[seal_envelope(self.ks.as_ref(), MsgType::ErrorMsg, self.clock.now_ms(), msg.as_ssz_bytes())])
+        seal_envelope(self.ks.as_ref(), MsgType::ErrorMsg, self.clock.now_ms(), msg.as_ssz_bytes())
     }
+
+    /// A refusal sent without a session: kind byte 0 and a counted list holding one `ErrorMsg`.
+    fn plain_error(&self, code: ErrorCode, detail: &str) -> Vec<u8> {
+        plain_body(&[self.error_envelope(code, detail)])
+    }
+}
+
+/// `0 ‖ counted envelope list`.
+pub(crate) fn plain_body(envs: &[Envelope]) -> Vec<u8> {
+    let mut out = vec![KIND_PLAIN];
+    out.extend_from_slice(&encode_envelopes(envs));
+    out
+}
+
+/// `0 ‖ one frame` (a plain request).
+pub(crate) fn plain_body_single(env: &Envelope) -> Vec<u8> {
+    let mut out = vec![KIND_PLAIN];
+    out.extend_from_slice(&bitmesh_contracts::encode_frame(env));
+    out
+}
+
+/// What the swarm task does with one inbound request.
+enum Inbound {
+    Reply(Vec<u8>),
+    Deliver { from: Address, env: Envelope, session: Arc<Session> },
+}
+
+fn drop_with(shared: &Shared, reply: Vec<u8>) -> Inbound {
+    shared.dropped.fetch_add(1, Ordering::Relaxed);
+    Inbound::Reply(reply)
+}
+
+fn handle_request(shared: &Shared, peer: PeerId, body: &[u8]) -> Inbound {
+    let now = shared.clock.now_ms();
+    let Some((&kind, rest)) = body.split_first() else { return drop_with(shared, shared.plain_error(ErrorCode::Malformed, "empty")) };
+    match kind {
+        KIND_PLAIN => {
+            let env = match decode_frame(rest).ok().filter(|e| e.msg_type().ok() == Some(MsgType::SessionHello)) {
+                Some(env) => env,
+                None => return drop_with(shared, shared.plain_error(ErrorCode::Unauthorised, "no channel")),
+            };
+            match shared.keys.admit(&env, now, shared.max_offset_ms) {
+                Ok(()) => Inbound::Reply(handle_hello(shared, peer, &env)),
+                Err(_) => drop_with(shared, shared.plain_error(ErrorCode::Unauthorised, "rejected")),
+            }
+        }
+        KIND_SEALED | KIND_SEALED_REKEY => {
+            let Some(session) = shared.sessions.for_peer_id(&peer) else { return drop_with(shared, shared.plain_error(ErrorCode::Unauthorised, "no channel")) };
+            let plain = match session.open(now, body) {
+                Ok(p) => p,
+                Err(_) => {
+                    // Tampered, replayed or out of order: the counters can no longer be trusted, so the session ends.
+                    shared.sessions.close(&session.peer);
+                    return drop_with(shared, shared.plain_error(ErrorCode::Unauthorised, "channel closed"));
+                }
+            };
+            let sealed_error = |code, detail: &str| Inbound::Reply(session.seal(now, &encode_envelopes(&[shared.error_envelope(code, detail)])));
+            let Ok(env) = decode_frame(&plain) else {
+                shared.dropped.fetch_add(1, Ordering::Relaxed);
+                return sealed_error(ErrorCode::Malformed, "bad frame");
+            };
+            if env.sender != session.peer {
+                shared.dropped.fetch_add(1, Ordering::Relaxed);
+                return sealed_error(ErrorCode::Unauthorised, "sender is not the session peer");
+            }
+            match shared.keys.admit(&env, now, shared.max_offset_ms) {
+                Ok(()) => Inbound::Deliver { from: env.sender, env, session },
+                Err(r) => {
+                    shared.dropped.fetch_add(1, Ordering::Relaxed);
+                    let code = match r {
+                        crate::validate::DropReason::Malformed | crate::validate::DropReason::StaleTime => ErrorCode::Malformed,
+                        _ => ErrorCode::Unauthorised,
+                    };
+                    sealed_error(code, "rejected")
+                }
+            }
+        }
+        _ => drop_with(shared, shared.plain_error(ErrorCode::Malformed, "unknown kind")),
+    }
+}
+
+/// Responder side of the three-message handshake (master 7.2). Hello 1 gets the responder's hello (with its signature);
+/// hello 3 carries the initiator's signature and completes the session. Always answers plain.
+fn handle_hello(shared: &Shared, peer: PeerId, env: &Envelope) -> Vec<u8> {
+    let now = shared.clock.now_ms();
+    let refuse = |detail: &str| shared.plain_error(ErrorCode::Unauthorised, detail);
+    let Ok(hello) = SessionHello::from_ssz_bytes(env.payload.as_slice()) else { return refuse("bad hello") };
+    let (initiator, me) = (env.sender, shared.ks.address());
+    if let Some(p) = shared.sessions.take_pending(&initiator) {
+        if p.initiator_eph == hello.ephemeral_x25519.0 {
+            let transcript = hello_transcript(&p.initiator_eph, &p.responder_eph, &initiator, &me);
+            if !verify(&hello.device_cert.signing_key, "hello", &transcript, &hello.transcript_signature) {
+                return refuse("bad transcript signature");
+            }
+            let Ok(secret) = p.eph.agree(&p.initiator_eph) else { return refuse("bad key") };
+            let keys = derive_channel_keys(secret, &transcript, false);
+            shared.sessions.install(Session::from_keys(initiator, peer, keys, shared.rekey_messages, shared.rekey_seconds, now));
+            shared.peers.write().expect("peers lock").insert(initiator, peer);
+            return plain_body(&[]);
+        }
+    }
+    let eph = Ephemeral::new(&mut rand::rng());
+    let mine = eph.public();
+    let transcript = hello_transcript(&hello.ephemeral_x25519.0, &mine, &initiator, &me);
+    let reply = SessionHello {
+        ephemeral_x25519: Hash32(mine),
+        device_cert: shared.device_cert.clone(),
+        issuer_cert: shared.issuer_cert.clone(),
+        transcript_signature: shared.ks.sign("hello", &transcript),
+    };
+    shared.sessions.set_pending(initiator, PendingResponder { initiator_eph: hello.ephemeral_x25519.0, eph, responder_eph: mine });
+    plain_body(&[seal_envelope(shared.ks.as_ref(), MsgType::SessionHello, now, reply.as_ssz_bytes())])
 }
 
 pub(crate) fn build(cfg: &NetConfig) -> Result<Swarm<Behaviour>, NetError> {
@@ -149,7 +268,10 @@ pub(crate) async fn run(mut swarm: Swarm<Behaviour>, mut cmds: mpsc::UnboundedRe
             }
             event = swarm.select_next_some() => match event {
                 SwarmEvent::NewListenAddr { address, .. } => shared.listen.lock().expect("listen lock").push(address),
-                SwarmEvent::ConnectionClosed { peer_id, num_established: 0, .. } => shared.emit(NetEvent::PeerLost { peer_id }),
+                SwarmEvent::ConnectionClosed { peer_id, num_established: 0, .. } => {
+                    shared.sessions.close_peer_id(&peer_id);
+                    shared.emit(NetEvent::PeerLost { peer_id });
+                }
                 SwarmEvent::Behaviour(BehaviourEvent::Identify(identify::Event::Received { peer_id, info, .. })) => {
                     shared.emit(NetEvent::PeerDiscovered { peer_id, addrs: info.listen_addrs });
                 }
@@ -165,38 +287,33 @@ pub(crate) async fn run(mut swarm: Swarm<Behaviour>, mut cmds: mpsc::UnboundedRe
                     match decode_frame(&message.data) {
                         Err(_) => { shared.dropped.fetch_add(1, Ordering::Relaxed); }
                         Ok(env) => match shared.keys.admit(&env, shared.clock.now_ms(), shared.max_offset_ms) {
+                            // [P-16] a connection without a completed channel carries only discovery gossip
+                            Ok(()) if matches!(topic, Topic::Control(_)) && shared.sessions.get(&env.sender).is_none() => {
+                                shared.dropped.fetch_add(1, Ordering::Relaxed);
+                            }
                             Ok(()) => shared.emit(NetEvent::Gossip { topic, env }),
                             Err(reason) => { tracing::debug!("gossip envelope dropped: {reason:?}"); shared.dropped.fetch_add(1, Ordering::Relaxed); }
                         },
                     }
                 }
-                SwarmEvent::Behaviour(BehaviourEvent::Rr(request_response::Event::Message { message, .. })) => match message {
+                SwarmEvent::Behaviour(BehaviourEvent::Rr(request_response::Event::Message { peer, message, .. })) => match message {
                     request_response::Message::Request { request, channel, .. } => {
                         shared.received.fetch_add(request.len() as u64, Ordering::Relaxed);
-                        let admitted = decode_frame(&request)
-                            .map_err(|_| (ErrorCode::Malformed, "bad frame"))
-                            .and_then(|env| shared.keys.admit(&env, shared.clock.now_ms(), shared.max_offset_ms)
-                                .map(|()| env)
-                                .map_err(|r| match r {
-                                    crate::validate::DropReason::Malformed | crate::validate::DropReason::StaleTime => (ErrorCode::Malformed, "rejected"),
-                                    _ => (ErrorCode::Unauthorised, "rejected"),
-                                }));
-                        match admitted {
-                            Err((code, detail)) => {
-                                shared.dropped.fetch_add(1, Ordering::Relaxed);
-                                let bytes = shared.error_reply(code, detail);
+                        match handle_request(&shared, peer, &request) {
+                            Inbound::Reply(bytes) => {
                                 shared.sent.fetch_add(bytes.len() as u64, Ordering::Relaxed);
                                 let _ = swarm.behaviour_mut().rr.send_response(channel, bytes);
                             }
-                            Ok(env) => {
+                            Inbound::Deliver { from, env, session } => {
                                 let id = next_id;
                                 next_id += 1;
                                 channels.insert(id, channel);
                                 let (reply, rx) = ReplyHandle::new();
-                                let (from, timeout, tx) = (env.sender, shared.request_timeout, cmd_tx.clone());
+                                let (timeout, tx, sh) = (shared.request_timeout, cmd_tx.clone(), shared.clone());
                                 tokio::spawn(async move {
                                     let envs = tokio::time::timeout(timeout, rx).await.ok().and_then(|r| r.ok()).unwrap_or_default();
-                                    let _ = tx.send(Command::Respond { id, bytes: encode_envelopes(&envs) });
+                                    // One request is outstanding per peer, so replies are sealed in counter order.
+                                    let _ = tx.send(Command::Respond { id, bytes: session.seal(sh.clock.now_ms(), &encode_envelopes(&envs)) });
                                 });
                                 shared.emit(NetEvent::Request { from, env, reply });
                             }

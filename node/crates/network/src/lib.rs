@@ -3,6 +3,7 @@
 //! `Libp2pNetwork` speaks libp2p over TCP (Noise + Yamux) with a QUIC listener, discovers peers with mDNS and identify, and
 //! carries two kinds of traffic: request-response `/bitmesh/rr/1` and gossip topics. Every received envelope is checked
 //! against the keys of peers this node has verified (`PeerKeys`) before it reaches the application.
+pub mod channel;
 mod codec;
 mod events;
 mod swarm;
@@ -15,9 +16,9 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use async_trait::async_trait;
 use bitmesh_auth::KeyStore;
-use bitmesh_contracts::{encode_frame, Address, DeviceCertificate, Envelope, ErrorMsg, IssuerCertificate, MsgType, NetError};
+use bitmesh_contracts::{encode_frame, Address, DeviceCertificate, Envelope, ErrorMsg, Hash32, IssuerCertificate, MsgType, NetError, SessionHello, SignatureBytes};
 use libp2p::{Multiaddr, PeerId};
-use ssz::Decode;
+use ssz::{Decode, Encode};
 use tokio::sync::mpsc;
 
 pub use codec::{decode_envelopes, encode_envelopes};
@@ -46,6 +47,7 @@ pub struct Libp2pNetwork {
     shared: Arc<Shared>,
     cmd: mpsc::UnboundedSender<Command>,
     local_peer_id: PeerId,
+    serial: Mutex<std::collections::HashMap<Address, Arc<tokio::sync::Mutex<()>>>>,
     task: tokio::task::JoinHandle<()>,
 }
 
@@ -66,6 +68,11 @@ impl Libp2pNetwork {
             keys: PeerKeys::new(cfg.anchor.clone()),
             max_offset_ms: cfg.max_offset_ms,
             request_timeout: cfg.request_timeout,
+            sessions: Default::default(),
+            device_cert: cfg.device_cert.clone(),
+            issuer_cert: cfg.issuer_cert.clone(),
+            rekey_messages: cfg.rekey_messages,
+            rekey_seconds: cfg.rekey_seconds,
             subscribers: Arc::new(Mutex::new(vec![event_tx])),
             listen: Mutex::new(Vec::new()),
             peers: RwLock::new(Default::default()),
@@ -88,7 +95,7 @@ impl Libp2pNetwork {
         }
         let _ = cmd.send(Command::Join(Topic::Discovery));
         let task = tokio::spawn(swarm::run(sw, cmd_rx, cmd.clone(), shared.clone()));
-        Ok((Libp2pNetwork { shared, cmd, local_peer_id, task }, event_rx))
+        Ok((Libp2pNetwork { shared, cmd, local_peer_id, serial: Mutex::new(Default::default()), task }, event_rx))
     }
 
     pub fn local_peer_id(&self) -> PeerId {
@@ -133,16 +140,138 @@ impl Libp2pNetwork {
         self.shared.peers.read().expect("peers lock").get(to).copied().ok_or_else(|| NetError::Unreachable(format!("no known peer for {to:?}")))
     }
 
-    async fn round_trip(&self, to: &Address, env: Envelope) -> Result<Vec<Envelope>, NetError> {
-        let peer = self.peer_of(to)?;
+    /// Sends one raw request-response body and returns the raw reply body.
+    async fn exchange(&self, peer: PeerId, bytes: Vec<u8>) -> Result<Vec<u8>, NetError> {
         let (tx, rx) = tokio::sync::oneshot::channel();
-        self.cmd.send(Command::Request { peer, bytes: encode_frame(&env), tx }).map_err(|_| NetError::Closed)?;
-        let bytes = match tokio::time::timeout(self.shared.request_timeout, rx).await {
-            Err(_) => return Err(NetError::Timeout),
-            Ok(Err(_)) => return Err(NetError::Closed),
-            Ok(Ok(result)) => result?,
+        self.cmd.send(Command::Request { peer, bytes, tx }).map_err(|_| NetError::Closed)?;
+        match tokio::time::timeout(self.shared.request_timeout, rx).await {
+            Err(_) => Err(NetError::Timeout),
+            Ok(Err(_)) => Err(NetError::Closed),
+            Ok(Ok(result)) => result,
+        }
+    }
+
+    /// Test hook: sends `body` exactly as given (no session, no sealing) and returns the raw reply.
+    #[doc(hidden)]
+    pub async fn exchange_raw_for_test(&self, to: &Address, body: Vec<u8>) -> Result<Vec<u8>, NetError> {
+        let peer = self.peer_of(to)?;
+        self.exchange(peer, body).await
+    }
+
+    fn serial_lock(&self, to: &Address) -> Arc<tokio::sync::Mutex<()>> {
+        self.serial.lock().expect("serial lock").entry(*to).or_default().clone()
+    }
+
+    pub fn session_count(&self) -> usize {
+        self.shared.sessions.count()
+    }
+
+    /// Runs the secure-channel handshake with `to` (master 7.2) unless a session exists. Requests do this by themselves
+    /// on first contact; call it directly to prepare control gossip.
+    pub async fn establish(&self, to: &Address) -> Result<(), NetError> {
+        let lock = self.serial_lock(to);
+        let _guard = lock.lock().await;
+        self.establish_locked(to).await
+    }
+
+    async fn establish_locked(&self, to: &Address) -> Result<(), NetError> {
+        if self.shared.sessions.get(to).is_some() {
+            return Ok(());
+        }
+        let peer = self.peer_of(to)?;
+        let sh = &self.shared;
+        let me = sh.ks.address();
+        let eph = bitmesh_auth::channel::Ephemeral::new(&mut rand::rng());
+        let hello = |sig| SessionHello {
+            ephemeral_x25519: Hash32(eph.public()),
+            device_cert: sh.device_cert.clone(),
+            issuer_cert: sh.issuer_cert.clone(),
+            transcript_signature: sig,
         };
-        swarm::admit_responses(&self.shared, &bytes)
+        let send_hello = |h: SessionHello| swarm::plain_body_single(&bitmesh_auth::seal_envelope(sh.ks.as_ref(), MsgType::SessionHello, sh.clock.now_ms(), h.as_ssz_bytes()));
+        let refused = |what: &str| NetError::Refused(format!("secure channel with {to:?}: {what}"));
+
+        // hello 1 → hello 2
+        let reply = self.exchange(peer, send_hello(hello(SignatureBytes([0; 64])))).await?;
+        let envs = self.open_plain(&reply)?;
+        let their = envs.iter().find(|e| e.msg_type().ok() == Some(MsgType::SessionHello) && e.sender == *to).ok_or_else(|| self.refusal_in(&envs, "no hello in reply"))?;
+        let theirs = SessionHello::from_ssz_bytes(their.payload.as_slice()).map_err(|_| refused("bad hello"))?;
+        let transcript = bitmesh_auth::channel::hello_transcript(&eph.public(), &theirs.ephemeral_x25519.0, &me, to);
+        if !bitmesh_auth::verify(&theirs.device_cert.signing_key, "hello", &transcript, &theirs.transcript_signature) {
+            return Err(refused("bad transcript signature"));
+        }
+        let secret = eph.agree(&theirs.ephemeral_x25519.0).map_err(|_| refused("bad ephemeral key"))?;
+        let keys = bitmesh_auth::channel::derive_channel_keys(secret, &transcript, true);
+
+        // hello 3 → ack
+        let ack = self.exchange(peer, send_hello(hello(sh.ks.sign("hello", &transcript)))).await?;
+        let envs = self.open_plain(&ack)?;
+        if let Some(err) = envs.iter().find(|e| e.msg_type().ok() == Some(MsgType::ErrorMsg)) {
+            return Err(Self::error_to_refusal(err));
+        }
+        sh.sessions.install(channel::Session::from_keys(*to, peer, keys, sh.rekey_messages, sh.rekey_seconds, sh.clock.now_ms()));
+        Ok(())
+    }
+
+    /// Splits off the kind byte of a plain reply and returns the envelopes that pass admission.
+    fn open_plain(&self, body: &[u8]) -> Result<Vec<Envelope>, NetError> {
+        match body.split_first() {
+            Some((&channel::KIND_PLAIN, rest)) => swarm::admit_responses(&self.shared, rest),
+            _ => Err(NetError::BadFrame("unexpected sealed reply".into())),
+        }
+    }
+
+    fn error_to_refusal(err: &Envelope) -> NetError {
+        match ErrorMsg::from_ssz_bytes(err.payload.as_slice()) {
+            Ok(m) => NetError::Refused(format!("peer error {}: {}", m.code, String::from_utf8_lossy(m.detail.as_slice()))),
+            Err(e) => NetError::BadFrame(format!("{e:?}")),
+        }
+    }
+
+    fn refusal_in(&self, envs: &[Envelope], fallback: &str) -> NetError {
+        match envs.iter().find(|e| e.msg_type().ok() == Some(MsgType::ErrorMsg)) {
+            Some(e) => Self::error_to_refusal(e),
+            None => NetError::Refused(format!("secure channel: {fallback}")),
+        }
+    }
+
+    async fn round_trip(&self, to: &Address, env: Envelope) -> Result<Vec<Envelope>, NetError> {
+        let lock = self.serial_lock(to); // one request at a time per peer: the cipher counters count frames in order
+        let _guard = lock.lock().await;
+        let sh = &self.shared;
+        for attempt in 0..2 {
+            self.establish_locked(to).await?;
+            let session = sh.sessions.get(to).ok_or(NetError::Closed)?;
+            let body = session.seal(sh.clock.now_ms(), &encode_frame(&env));
+            let reply = match self.exchange(session.peer_id, body).await {
+                Ok(r) => r,
+                Err(e) => {
+                    sh.sessions.close(to); // a lost frame leaves the counters apart
+                    return Err(e);
+                }
+            };
+            match reply.first() {
+                Some(&channel::KIND_PLAIN) => {
+                    // The peer has no session with us (it restarted or dropped it): start over once.
+                    sh.sessions.close(to);
+                    if attempt == 0 {
+                        continue;
+                    }
+                    return self.open_plain(&reply);
+                }
+                Some(_) => {
+                    return match session.open(sh.clock.now_ms(), &reply) {
+                        Ok(plain) => swarm::admit_responses(sh, &plain),
+                        Err(_) => {
+                            sh.sessions.close(to);
+                            Err(NetError::BadFrame("reply failed authentication; channel closed".into()))
+                        }
+                    };
+                }
+                None => return Err(NetError::BadFrame("empty reply".into())),
+            }
+        }
+        Err(NetError::Closed)
     }
 }
 
@@ -168,8 +297,8 @@ impl Network for Libp2pNetwork {
         self.cmd.send(Command::Publish(topic, encode_frame(&env))).map_err(|_| NetError::Closed)
     }
 
-    fn session_mac_key(&self, _peer: &Address) -> Option<[u8; 32]> {
-        None // sessions arrive with the secure channel (task 4)
+    fn session_mac_key(&self, peer: &Address) -> Option<[u8; 32]> {
+        self.shared.sessions.get(peer).map(|s| s.mac_key())
     }
 
     fn subscribe(&self) -> mpsc::Receiver<NetEvent> {

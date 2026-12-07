@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bitmesh_auth::certs::TrustAnchor;
-use bitmesh_contracts::{Address, Clock, Envelope, Hash32};
+use bitmesh_contracts::{Address, Clock, DeviceCertificate, Envelope, Hash32, IssuerCertificate};
 use libp2p::{Multiaddr, PeerId};
 use tokio::sync::{mpsc, oneshot};
 
@@ -81,10 +81,25 @@ pub struct NetConfig {
     pub max_offset_ms: u64,
     /// How long `request` waits for the answer.
     pub request_timeout: Duration,
+    /// This node's own certificates, sent in `SessionHello`.
+    pub device_cert: DeviceCertificate,
+    pub issuer_cert: IssuerCertificate,
+    /// `channel.rekey_messages` and `channel.rekey_seconds`.
+    pub rekey_messages: u64,
+    pub rekey_seconds: u64,
 }
 
 impl NetConfig {
-    pub fn new(anchor: TrustAnchor, clock: Arc<dyn Clock>, max_offset_ms: u64) -> Self {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        anchor: TrustAnchor,
+        clock: Arc<dyn Clock>,
+        max_offset_ms: u64,
+        device_cert: DeviceCertificate,
+        issuer_cert: IssuerCertificate,
+        rekey_messages: u64,
+        rekey_seconds: u64,
+    ) -> Self {
         NetConfig {
             listen_port: 0,
             enable_quic: true,
@@ -94,6 +109,10 @@ impl NetConfig {
             clock,
             max_offset_ms,
             request_timeout: Duration::from_secs(5),
+            device_cert,
+            issuer_cert,
+            rekey_messages,
+            rekey_seconds,
         }
     }
 }
