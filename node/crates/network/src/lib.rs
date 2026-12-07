@@ -4,6 +4,7 @@
 //! carries two kinds of traffic: request-response `/bitmesh/rr/1` and gossip topics. Every received envelope is checked
 //! against the keys of peers this node has verified (`PeerKeys`) before it reaches the application.
 pub mod channel;
+pub mod conditions;
 mod codec;
 mod events;
 mod swarm;
