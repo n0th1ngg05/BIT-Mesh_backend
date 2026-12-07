@@ -1,0 +1,8 @@
+menu "BIT-Mesh relay"
+    config RELAY_SERIAL_BAUD
+        int "Serial baud rate"
+        default 115200
+    config RELAY_BLE_NAME
+        string "Bluetooth LE device name"
+        default "BITMESH-RELAY"
+endmenu

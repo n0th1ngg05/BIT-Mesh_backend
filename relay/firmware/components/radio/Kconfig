@@ -1,0 +1,31 @@
+menu "BIT-Mesh relay radio"
+    # The board is not fixed by the specification. The pins have no default: radio_init refuses to start until they are set
+    # for the board in use (idf.py menuconfig, or sdkconfig).
+    config RELAY_PIN_SCK
+        int "SPI SCK pin"
+        default -1
+    config RELAY_PIN_MOSI
+        int "SPI MOSI pin"
+        default -1
+    config RELAY_PIN_MISO
+        int "SPI MISO pin"
+        default -1
+    config RELAY_PIN_NSS
+        int "SX1262 NSS (chip select) pin"
+        default -1
+    config RELAY_PIN_RESET
+        int "SX1262 reset pin"
+        default -1
+    config RELAY_PIN_BUSY
+        int "SX1262 BUSY pin"
+        default -1
+    config RELAY_PIN_DIO1
+        int "SX1262 DIO1 (interrupt) pin"
+        default -1
+    config RELAY_DIO2_RF_SWITCH
+        bool "DIO2 drives the antenna switch"
+        default y
+    config RELAY_TCXO_DIO3
+        bool "DIO3 powers a TCXO"
+        default n
+endmenu
