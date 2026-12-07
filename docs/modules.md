@@ -234,7 +234,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
 
 ## `frontend/elections-voting`
 - **Purpose:** Elections, roles, voting results
@@ -244,7 +244,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
 
 ## `frontend/transactions-sync`
 - **Purpose:** Approvals, rejections, synchronisation
@@ -254,7 +254,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
 
 ## `frontend/security-audit`
 - **Purpose:** Suspicious activity and audit logs
@@ -264,7 +264,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
 
 ## `frontend/system-status`
 - **Purpose:** Central connectivity and system status
@@ -274,7 +274,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
 
 ## `frontend/simulation`
 - **Purpose:** Test-mode parameter and condition controls
