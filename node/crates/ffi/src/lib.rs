@@ -17,24 +17,24 @@ uniffi::setup_scaffolding!();
 // ---------- errors ----------
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum FfiError {
-    #[error("{message}")]
-    Input { message: String },
-    #[error("{message}")]
-    Config { message: String },
-    #[error("{message}")]
-    Storage { message: String },
-    #[error("{message}")]
-    Network { message: String },
-    #[error("{message}")]
-    Runtime { message: String },
+    #[error("{detail}")]
+    Input { detail: String },
+    #[error("{detail}")]
+    Config { detail: String },
+    #[error("{detail}")]
+    Storage { detail: String },
+    #[error("{detail}")]
+    Network { detail: String },
+    #[error("{detail}")]
+    Runtime { detail: String },
     /// A platform callback failed or returned something unusable.
-    #[error("{message}")]
-    Callback { message: String },
+    #[error("{detail}")]
+    Callback { detail: String },
 }
 
 impl From<uniffi::UnexpectedUniFFICallbackError> for FfiError {
     fn from(e: uniffi::UnexpectedUniFFICallbackError) -> Self {
-        FfiError::Callback { message: format!("unexpected error in a platform callback: {}", e.reason) }
+        FfiError::Callback { detail: format!("unexpected error in a platform callback: {}", e.reason) }
     }
 }
 
@@ -42,17 +42,17 @@ impl From<PlatformError> for FfiError {
     fn from(e: PlatformError) -> Self {
         let message = e.to_string();
         match e {
-            PlatformError::Input(_) => FfiError::Input { message },
-            PlatformError::Config(_) => FfiError::Config { message },
-            PlatformError::Storage(_) => FfiError::Storage { message },
-            PlatformError::Network(_) => FfiError::Network { message },
-            PlatformError::Runtime(_) => FfiError::Runtime { message },
+            PlatformError::Input(_) => FfiError::Input { detail: message },
+            PlatformError::Config(_) => FfiError::Config { detail: message },
+            PlatformError::Storage(_) => FfiError::Storage { detail: message },
+            PlatformError::Network(_) => FfiError::Network { detail: message },
+            PlatformError::Runtime(_) => FfiError::Runtime { detail: message },
         }
     }
 }
 
 fn input(message: impl Into<String>) -> FfiError {
-    FfiError::Input { message: message.into() }
+    FfiError::Input { detail: message.into() }
 }
 
 // ---------- callback interfaces (implemented in Kotlin) ----------
@@ -161,7 +161,7 @@ pub struct KeyStoreAdapter {
 impl KeyStoreAdapter {
     /// Reads the identity once and checks its sizes; a store that cannot give a valid identity is refused here.
     pub fn new(cb: Arc<dyn AndroidKeyStore>, faults: Faults) -> Result<Self, FfiError> {
-        let bad = |m: String| FfiError::Callback { message: m };
+        let bad = |m: String| FfiError::Callback { detail: m };
         let address = guarded(|| cb.address()).and_then(|v| exact::<20>("address", v)).map_err(|m| bad(format!("address: {m}")))?;
         let signing = guarded(|| cb.signing_key()).and_then(|v| exact::<33>("signing_key", v)).map_err(|m| bad(format!("signing_key: {m}")))?;
         let encryption =

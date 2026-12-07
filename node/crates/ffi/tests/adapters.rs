@@ -35,7 +35,7 @@ impl Fake {
     fn misbehave(&self) -> Result<(), FfiError> {
         match self.fault {
             Fault::Panic => panic!("the callback blew up"),
-            Fault::Error => Err(FfiError::Callback { message: "keystore locked".into() }),
+            Fault::Error => Err(FfiError::Callback { detail: "keystore locked".into() }),
             _ => Ok(()),
         }
     }
