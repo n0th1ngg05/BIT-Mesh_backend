@@ -244,7 +244,7 @@ impl Libp2pNetwork {
         for attempt in 0..2 {
             self.establish_locked(to).await?;
             let session = sh.sessions.get(to).ok_or(NetError::Closed)?;
-            let body = session.seal(sh.clock.now_ms(), &encode_frame(&env));
+            let body = session.seal_request(sh.clock.now_ms(), &encode_frame(&env));
             let reply = match self.exchange(session.peer_id, body).await {
                 Ok(r) => r,
                 Err(e) => {
@@ -262,7 +262,7 @@ impl Libp2pNetwork {
                     return self.open_plain(&reply);
                 }
                 Some(_) => {
-                    return match session.open(sh.clock.now_ms(), &reply) {
+                    return match session.open_reply(sh.clock.now_ms(), &reply) {
                         Ok(plain) => swarm::admit_responses(sh, &plain),
                         Err(_) => {
                             sh.sessions.close(to);

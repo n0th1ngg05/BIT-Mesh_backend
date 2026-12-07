@@ -294,8 +294,10 @@ Runs inside libp2p's own encryption as the first exchange on each new connection
    the initiator signs after receiving the responder's ephemeral key (three messages: I→R eph+certs,
    R→I eph+certs+sig, I→R sig).
 2. `secret = X25519(own_eph, peer_eph)`;
-   `okm = HKDF-SHA256(ikm = secret, salt = SHA-256(transcript), info = b"BITMESH/v1/channel", len 96)`:
-   bytes 0–31 initiator→responder key, 32–63 responder→initiator key, 64–95 `mac_key` (for h1).
+   `okm = HKDF-SHA256(ikm = secret, salt = SHA-256(transcript), info = b"BITMESH/v1/channel", len 160)`:
+   bytes 0–31 initiator's requests, 32–63 responder's replies to them, 64–95 responder's requests,
+   96–127 initiator's replies to those, 128–159 `mac_key` (for h1). Requests and replies are separate streams
+   with their own counters (decision 0005).
 3. Every later frame on the channel = ChaCha20-Poly1305(key, nonce = 4 zero bytes ‖ u64le counter, frame).
 4. Rekey after `channel.rekey_messages` messages or `channel.rekey_seconds`:
    `key' = HKDF-SHA256(ikm = key, salt = empty, info = b"BITMESH/v1/rekey", len 32)`, counter reset.

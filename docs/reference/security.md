@@ -66,15 +66,17 @@ store), and `Decrypt` for the wrong recipient, wrong pool id, bad nonce length o
 ## Secure channel keys (task 3) [P-16]
 File `channel.rs` (no I/O; the handshake messages belong to the network crate, phase 4).
 - `derive_channel_keys(secret, transcript, initiator)`: HKDF-SHA256, salt = SHA-256(transcript), info `BITMESH/v1/channel`,
-  96 bytes: initiator→responder key, responder→initiator key, shared `mac` key for H1. The initiator's `send` is the
-  responder's `recv`.
+  160 bytes (decision 0005): initiator's requests, responder's replies, responder's requests, initiator's replies, shared
+  `mac` key for H1. `ChannelKeys` holds `requests` and `replies` (each `StreamKeys {send, recv}`) and `mac`; each end's `send`
+  is the other end's `recv` on the same pair. Requests and replies never share a counter, so a node's own request and a reply
+  it sends to the same peer can arrive in either order.
 - `FrameCipher` encrypts with ChaCha20-Poly1305, nonce = 4 zero bytes ‖ u64le counter (the counter is implicit and never sent).
   A frame that fails to decrypt (replayed, reordered, tampered) leaves the counters unchanged, so the right frame still works.
 - Each direction rekeys (`rekey(key)` = HKDF, info `BITMESH/v1/rekey`) after `channel.rekey_messages` frames and resets its counter.
   The time-based rekey (`channel.rekey_seconds`) is `force_rekey()`, which must be called on both ends at the same point of
   the stream; the coordinating message belongs to phase 4.
 
-Tests: `cargo test -p bitmesh-auth` (`tests/proofs.rs` 8, `tests/channel.rs` 9; 38 in the crate so far).
+Tests: `cargo test -p bitmesh-auth` (`tests/proofs.rs` 8, `tests/channel.rs` 14 after decision 0005 (two of the three new key-schedule tests were written after the code, no RED); 38 in the crate so far).
 
 ## Python verification (phase 2 task 8)
 `bitmesh_contracts/crypto.py` repeats the verification rules in Python for the central server and the dashboard:

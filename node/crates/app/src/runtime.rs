@@ -102,6 +102,8 @@ pub(crate) enum Cmd {
 pub(crate) enum Internal {
     CentralChecked { ok: bool, rtt_ms: u32 },
     BalanceRefreshed(Box<BalanceCertificate>),
+    /// The certificate request failed; the next one may start after the usual wait.
+    BalanceRefreshFailed,
     PeerFailed(Address),
     PeerOk(Address),
     ReplicaReply { from: Address, envs: Vec<Envelope> },
@@ -556,7 +558,7 @@ impl Node {
                     let _ = tx.send(Internal::BalanceRefreshed(Box::new(r.balance_cert)));
                 }
                 Err(_) => {
-                    let _ = tx.send(Internal::PeerOk(Address::default())); // wakes the loop; nothing to record
+                    let _ = tx.send(Internal::BalanceRefreshFailed);
                 }
             }
         });
@@ -572,6 +574,7 @@ impl Node {
                 }
                 self.feed(PoolEvent::CentralCheck { ok, rtt_ms });
             }
+            Internal::BalanceRefreshFailed => self.refresh_inflight = false,
             Internal::BalanceRefreshed(cert) => {
                 self.refresh_inflight = false;
                 if cert.address == self.me && cert.issued_ms >= self.balance_cert.issued_ms {

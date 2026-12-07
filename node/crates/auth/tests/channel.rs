@@ -7,25 +7,55 @@ const SECRET: [u8; 32] = [3u8; 32];
 fn pair(rekey_messages: u64) -> (FrameCipher, FrameCipher) {
     let a = derive_channel_keys(SECRET, b"transcript", true);
     let b = derive_channel_keys(SECRET, b"transcript", false);
-    (FrameCipher::new(a, rekey_messages), FrameCipher::new(b, rekey_messages))
+    // `a` (initiator) is the requester, `b` answers: one request/reply pair.
+    (FrameCipher::new(a.requests, rekey_messages), FrameCipher::new(b.replies, rekey_messages))
 }
 
 #[test]
 fn both_sides_derive_mirrored_keys() {
     let a = derive_channel_keys(SECRET, b"transcript", true);
     let b = derive_channel_keys(SECRET, b"transcript", false);
-    assert_eq!(a.send, b.recv);
-    assert_eq!(a.recv, b.send);
+    assert_eq!(a.requests.send, b.replies.recv);
+    assert_eq!(a.requests.recv, b.replies.send);
+    assert_eq!(a.replies.send, b.requests.recv);
+    assert_eq!(a.replies.recv, b.requests.send);
     assert_eq!(a.mac, b.mac);
-    assert_ne!(a.send, a.recv);
-    assert_ne!(a.send, a.mac);
+}
+
+#[test]
+fn the_four_streams_and_the_mac_key_are_all_different() {
+    let a = derive_channel_keys(SECRET, b"transcript", true);
+    let all = [a.requests.send, a.requests.recv, a.replies.send, a.replies.recv, a.mac];
+    for i in 0..all.len() {
+        for j in i + 1..all.len() {
+            assert_ne!(all[i], all[j], "keys {i} and {j} are equal");
+        }
+    }
 }
 
 #[test]
 fn keys_depend_on_secret_and_transcript() {
     let a = derive_channel_keys(SECRET, b"transcript", true);
-    assert_ne!(a.send, derive_channel_keys([4u8; 32], b"transcript", true).send);
-    assert_ne!(a.send, derive_channel_keys(SECRET, b"other", true).send);
+    assert_ne!(a.requests.send, derive_channel_keys([4u8; 32], b"transcript", true).requests.send);
+    assert_ne!(a.requests.send, derive_channel_keys(SECRET, b"other", true).requests.send);
+}
+
+/// Decision 0005: a node's replies and its own requests are different streams, so they may reach the peer in any order.
+#[test]
+fn a_reply_and_an_opposite_request_can_arrive_in_either_order() {
+    let a = derive_channel_keys(SECRET, b"transcript", true);
+    let b = derive_channel_keys(SECRET, b"transcript", false);
+    let (mut a_req, mut a_rep) = (FrameCipher::new(a.requests, 1 << 20), FrameCipher::new(a.replies, 1 << 20));
+    let (mut b_req, mut b_rep) = (FrameCipher::new(b.requests, 1 << 20), FrameCipher::new(b.replies, 1 << 20));
+    let request_from_a = a_req.encrypt(b"a asks");
+    let reply_from_b = b_rep.encrypt(b"b answers a");
+    let request_from_b = b_req.encrypt(b"b asks");
+    let reply_from_a = a_rep.encrypt(b"a answers b");
+    // B's request and A's reply to it arrive before A's own earlier request and B's reply to it.
+    assert_eq!(a_rep.decrypt(&request_from_b).unwrap(), b"b asks");
+    assert_eq!(b_req.decrypt(&reply_from_a).unwrap(), b"a answers b");
+    assert_eq!(b_rep.decrypt(&request_from_a).unwrap(), b"a asks");
+    assert_eq!(a_req.decrypt(&reply_from_b).unwrap(), b"b answers a");
 }
 
 #[test]

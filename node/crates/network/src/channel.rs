@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use bitmesh_auth::channel::{ChannelKeys, Ephemeral, FrameCipher};
+use bitmesh_auth::channel::{ChannelKeys, Ephemeral, FrameCipher, StreamKeys};
 use bitmesh_contracts::Address;
 use libp2p::PeerId;
 
@@ -26,39 +26,22 @@ pub enum ChannelError {
     Decrypt,
 }
 
-/// One established channel with one peer.
-pub struct Session {
-    pub peer: Address,
-    pub peer_id: PeerId,
-    mac: [u8; 32],
+/// One request/reply pair: the cipher for requests sent and replies received, or for replies sent and requests received.
+struct Pair {
     cipher: Mutex<FrameCipher>,
     last_rekey_ms: AtomicU64,
-    rekey_after_ms: u64,
 }
 
-impl Session {
-    pub fn from_keys(peer: Address, peer_id: PeerId, keys: ChannelKeys, rekey_messages: u64, rekey_seconds: u64, now_ms: u64) -> Session {
-        let mac = keys.mac;
-        Session {
-            peer,
-            peer_id,
-            mac,
-            cipher: Mutex::new(FrameCipher::new(keys, rekey_messages)),
-            last_rekey_ms: AtomicU64::new(now_ms),
-            rekey_after_ms: rekey_seconds.saturating_mul(1000),
-        }
+impl Pair {
+    fn new(keys: StreamKeys, rekey_messages: u64, now_ms: u64) -> Pair {
+        Pair { cipher: Mutex::new(FrameCipher::new(keys, rekey_messages)), last_rekey_ms: AtomicU64::new(now_ms) }
     }
 
-    /// The key for H1 (master 7.1).
-    pub fn mac_key(&self) -> [u8; 32] {
-        self.mac
-    }
-
-    /// `kind ‖ ciphertext`. Rekeys first when `channel.rekey_seconds` have passed since the last rekey.
-    pub fn seal(&self, now_ms: u64, plain_body: &[u8]) -> Vec<u8> {
+    /// `kind ‖ ciphertext`. Rekeys first when `rekey_after_ms` have passed since the last rekey.
+    fn seal(&self, now_ms: u64, rekey_after_ms: u64, plain_body: &[u8]) -> Vec<u8> {
         let mut cipher = self.cipher.lock().expect("cipher lock");
         let mut kind = KIND_SEALED;
-        if now_ms.saturating_sub(self.last_rekey_ms.load(Ordering::Relaxed)) >= self.rekey_after_ms {
+        if now_ms.saturating_sub(self.last_rekey_ms.load(Ordering::Relaxed)) >= rekey_after_ms {
             cipher.force_rekey();
             self.last_rekey_ms.store(now_ms, Ordering::Relaxed);
             kind = KIND_SEALED_REKEY;
@@ -68,8 +51,7 @@ impl Session {
         out
     }
 
-    /// Opens a sealed body. After an error the session must be dropped: its counters are no longer trustworthy.
-    pub fn open(&self, now_ms: u64, body: &[u8]) -> Result<Vec<u8>, ChannelError> {
+    fn open(&self, now_ms: u64, body: &[u8]) -> Result<Vec<u8>, ChannelError> {
         let (&kind, rest) = body.split_first().ok_or(ChannelError::Malformed)?;
         let mut cipher = self.cipher.lock().expect("cipher lock");
         match kind {
@@ -81,6 +63,55 @@ impl Session {
             _ => return Err(ChannelError::Malformed),
         }
         cipher.decrypt(rest).map_err(|_| ChannelError::Decrypt)
+    }
+}
+
+/// One established channel with one peer (decision 0005): requests this end sends and the replies to them use one
+/// pair of counters, requests the peer sends and this end's replies another, so the two flows never share a counter.
+pub struct Session {
+    pub peer: Address,
+    pub peer_id: PeerId,
+    mac: [u8; 32],
+    requesting: Pair,
+    replying: Pair,
+    rekey_after_ms: u64,
+}
+
+impl Session {
+    pub fn from_keys(peer: Address, peer_id: PeerId, keys: ChannelKeys, rekey_messages: u64, rekey_seconds: u64, now_ms: u64) -> Session {
+        Session {
+            peer,
+            peer_id,
+            mac: keys.mac,
+            requesting: Pair::new(keys.requests, rekey_messages, now_ms),
+            replying: Pair::new(keys.replies, rekey_messages, now_ms),
+            rekey_after_ms: rekey_seconds.saturating_mul(1000),
+        }
+    }
+
+    /// The key for H1 (master 7.1).
+    pub fn mac_key(&self) -> [u8; 32] {
+        self.mac
+    }
+
+    /// A request this end sends.
+    pub fn seal_request(&self, now_ms: u64, plain_body: &[u8]) -> Vec<u8> {
+        self.requesting.seal(now_ms, self.rekey_after_ms, plain_body)
+    }
+
+    /// The peer's reply to a request this end sent. After an error the session must be dropped.
+    pub fn open_reply(&self, now_ms: u64, body: &[u8]) -> Result<Vec<u8>, ChannelError> {
+        self.requesting.open(now_ms, body)
+    }
+
+    /// A request the peer sent. After an error the session must be dropped: its counters are no longer trustworthy.
+    pub fn open_request(&self, now_ms: u64, body: &[u8]) -> Result<Vec<u8>, ChannelError> {
+        self.replying.open(now_ms, body)
+    }
+
+    /// This end's reply to a request the peer sent.
+    pub fn seal_reply(&self, now_ms: u64, plain_body: &[u8]) -> Vec<u8> {
+        self.replying.seal(now_ms, self.rekey_after_ms, plain_body)
     }
 }
 

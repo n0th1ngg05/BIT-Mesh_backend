@@ -121,7 +121,7 @@ fn handle_request(shared: &Shared, peer: PeerId, body: &[u8]) -> Inbound {
         }
         KIND_SEALED | KIND_SEALED_REKEY => {
             let Some(session) = shared.sessions.for_peer_id(&peer) else { return drop_with(shared, shared.plain_error(ErrorCode::Unauthorised, "no channel")) };
-            let plain = match session.open(now, body) {
+            let plain = match session.open_request(now, body) {
                 Ok(p) => p,
                 Err(_) => {
                     // Tampered, replayed or out of order: the counters can no longer be trusted, so the session ends.
@@ -129,7 +129,7 @@ fn handle_request(shared: &Shared, peer: PeerId, body: &[u8]) -> Inbound {
                     return drop_with(shared, shared.plain_error(ErrorCode::Unauthorised, "channel closed"));
                 }
             };
-            let sealed_error = |code, detail: &str| Inbound::Reply(session.seal(now, &encode_envelopes(&[shared.error_envelope(code, detail)])));
+            let sealed_error = |code, detail: &str| Inbound::Reply(session.seal_reply(now, &encode_envelopes(&[shared.error_envelope(code, detail)])));
             let Ok(env) = decode_frame(&plain) else {
                 shared.dropped.fetch_add(1, Ordering::Relaxed);
                 return sealed_error(ErrorCode::Malformed, "bad frame");
@@ -312,8 +312,8 @@ pub(crate) async fn run(mut swarm: Swarm<Behaviour>, mut cmds: mpsc::UnboundedRe
                                 let (timeout, tx, sh) = (shared.request_timeout, cmd_tx.clone(), shared.clone());
                                 tokio::spawn(async move {
                                     let envs = tokio::time::timeout(timeout, rx).await.ok().and_then(|r| r.ok()).unwrap_or_default();
-                                    // One request is outstanding per peer, so replies are sealed in counter order.
-                                    let _ = tx.send(Command::Respond { id, bytes: session.seal(sh.clock.now_ms(), &encode_envelopes(&envs)) });
+                                    // Replies have their own counter stream (decision 0005) and one request per peer is outstanding, so they are sealed in order.
+                                    let _ = tx.send(Command::Respond { id, bytes: session.seal_reply(sh.clock.now_ms(), &encode_envelopes(&envs)) });
                                 });
                                 shared.emit(NetEvent::Request { from, env, reply });
                             }

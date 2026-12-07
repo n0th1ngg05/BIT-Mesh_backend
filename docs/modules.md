@@ -52,7 +52,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 3
 - **Open items:** 016, 030, 035, 054, 055, 056
 - **Consult:** Farhan
-- **Status:** libp2p transport done and tested (phase 4 task 3: TCP, optional QUIC/mDNS, request-response, gossip, admission); secure channel done (task 4); testbench condition layer done (task 5)
+- **Status:** libp2p transport done and tested (phase 4 task 3: TCP, optional QUIC/mDNS, request-response, gossip, admission); secure channel done (task 4; requests and replies on separate counter streams since decision 0005); testbench condition layer done (task 5)
 
 ## `backend/node/crates/whiteboard`
 - **Purpose:** Directory and whiteboard records
@@ -144,7 +144,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Rule 2, modes
 - **Open items:** 039, 040, 060, 061, 062
 - **Consult:** Unassigned
-- **Status:** phase 1 done for configuration and mode switch; phase 2 added the phase 2 vector generator; phase 4 task 9 added the node runtime (pool formation, key grant, transactions, failover) with 10 passing integration tests; phase 4 task 10 added the testbench launcher and control API with an end-to-end test (real central, ten nodes, outage, approved transaction)
+- **Status:** phase 1 done for configuration and mode switch; phase 2 added the phase 2 vector generator; phase 4 task 9 added the node runtime (pool formation, key grant, transactions, failover) with 10 passing integration tests; phase 4 task 10 added the testbench launcher and control API with an end-to-end test (real central, ten nodes, outage, approved transaction); phase 5 task 1 added node reintegration (`roles/sync.rs`); phase 5 task 5 added the end-to-end reintegration tests (`tests/e2e_reintegration.rs`, 3 tests) and the `BalanceRefreshFailed` fix
 
 ## `backend/central/processing`
 - **Purpose:** Normal-mode transactions

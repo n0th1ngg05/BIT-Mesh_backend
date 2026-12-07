@@ -355,3 +355,50 @@ async fn control_gossip_is_only_accepted_from_peers_with_a_channel() {
     }
     assert!(got.is_some(), "control gossip did not arrive after the channel was established");
 }
+
+// ---- decision 0005: requests and replies have their own counter streams ----
+/// Answers every request with a heartbeat after a short pause, so replies and the node's own requests overlap.
+fn spawn_echo(w: &World, node: &Node, mut rx: Receiver<NetEvent>) -> tokio::task::JoinHandle<()> {
+    let (ks, clock) = (node.ks.clone(), w.clock.clone());
+    tokio::spawn(async move {
+        while let Some(ev) = rx.recv().await {
+            if let NetEvent::Request { reply, .. } = ev {
+                let (ks, clock) = (ks.clone(), clock.clone());
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(3)).await;
+                    let env = seal_envelope(ks.as_ref(), MsgType::Heartbeat, clock.now_ms(), Heartbeat { pool_id: Hash32([7; 32]), seq: 0 }.as_ssz_bytes());
+                    reply.reply(vec![env]);
+                });
+            }
+        }
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_peers_can_send_each_other_requests_at_the_same_time() {
+    let w = World::new();
+    let (mut a, mut b) = (w.node(41, vec![]).await, w.node(42, vec![]).await);
+    introduce(&w, &a, &b).await;
+    a.net.dial(loopback_addr(&b).await);
+    b.net.dial(loopback_addr(&a).await);
+    a.net.establish(&b.addr).await.unwrap(); // one handshake, then traffic both ways on the one session
+    let (arx, brx) = (std::mem::replace(&mut a.rx, tokio::sync::mpsc::channel(1).1), std::mem::replace(&mut b.rx, tokio::sync::mpsc::channel(1).1));
+    let _ea = spawn_echo(&w, &a, arx);
+    let _eb = spawn_echo(&w, &b, brx);
+    let (a, b) = (Arc::new(a), Arc::new(b));
+    let run = |from: Arc<Node>, to: Arc<Node>, w_clock: Arc<ManualClock>| {
+        tokio::spawn(async move {
+            for seq in 0..40u64 {
+                let env = seal_envelope(from.ks.as_ref(), MsgType::Heartbeat, w_clock.now_ms(), Heartbeat { pool_id: Hash32([6; 32]), seq }.as_ssz_bytes());
+                if let Err(e) = from.net.request(&to.addr, env).await {
+                    return Err(format!("request {seq}: {e}"));
+                }
+            }
+            Ok(())
+        })
+    };
+    let (x, y) = (run(a.clone(), b.clone(), w.clock.clone()), run(b.clone(), a.clone(), w.clock.clone()));
+    let (x, y) = (x.await.unwrap(), y.await.unwrap());
+    assert_eq!(x, Ok(()), "A -> B");
+    assert_eq!(y, Ok(()), "B -> A");
+}

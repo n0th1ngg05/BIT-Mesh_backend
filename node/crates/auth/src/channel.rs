@@ -11,27 +11,37 @@ use rand::Rng;
 use crate::kdf::{hkdf, hkdf32};
 use crate::AuthError;
 
+/// Keys of one request/reply pair as seen from one end: `send` encrypts what this end sends on the pair, `recv`
+/// decrypts what the peer sends on it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChannelKeys {
+pub struct StreamKeys {
     pub send: [u8; 32],
     pub recv: [u8; 32],
+}
+
+/// `requests`: the pair used when this end is the requester (it sends requests, the peer sends the replies).
+/// `replies`: the pair used when the peer is the requester (it sends requests, this end sends the replies).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelKeys {
+    pub requests: StreamKeys,
+    pub replies: StreamKeys,
     /// Session MAC key used for H1.
     pub mac: [u8; 32],
 }
 
-/// `okm = HKDF-SHA256(ikm = secret, salt = SHA-256(transcript), info = "BITMESH/v1/channel", 96)`:
-/// bytes 0–31 initiator→responder, 32–63 responder→initiator, 64–95 `mac`.
+/// `okm = HKDF-SHA256(ikm = secret, salt = SHA-256(transcript), info = "BITMESH/v1/channel", 160)` (decision 0005):
+/// 0-31 initiator's requests, 32-63 responder's replies, 64-95 responder's requests, 96-127 initiator's replies,
+/// 128-159 `mac`.
 pub fn derive_channel_keys(secret: [u8; 32], transcript: &[u8], initiator: bool) -> ChannelKeys {
     let salt = Sha256::digest(transcript);
-    let mut okm = [0u8; 96];
+    let mut okm = [0u8; 160];
     hkdf(&secret, Some(&salt), b"BITMESH/v1/channel", &mut okm);
-    let i2r: [u8; 32] = okm[..32].try_into().expect("32 bytes");
-    let r2i: [u8; 32] = okm[32..64].try_into().expect("32 bytes");
-    let mac: [u8; 32] = okm[64..].try_into().expect("32 bytes");
+    let k = |i: usize| -> [u8; 32] { okm[i * 32..(i + 1) * 32].try_into().expect("32 bytes") };
+    let (i_req, r_rep, r_req, i_rep, mac) = (k(0), k(1), k(2), k(3), k(4));
     if initiator {
-        ChannelKeys { send: i2r, recv: r2i, mac }
+        ChannelKeys { requests: StreamKeys { send: i_req, recv: r_rep }, replies: StreamKeys { send: i_rep, recv: r_req }, mac }
     } else {
-        ChannelKeys { send: r2i, recv: i2r, mac }
+        ChannelKeys { requests: StreamKeys { send: r_req, recv: i_rep }, replies: StreamKeys { send: r_rep, recv: i_req }, mac }
     }
 }
 
@@ -81,17 +91,12 @@ pub struct FrameCipher {
     send: Direction,
     recv: Direction,
     rekey_messages: u64,
-    mac: [u8; 32],
 }
 
 impl FrameCipher {
-    pub fn new(keys: ChannelKeys, rekey_messages: u64) -> Self {
+    pub fn new(keys: StreamKeys, rekey_messages: u64) -> Self {
         assert!(rekey_messages > 0, "rekey_messages must be positive");
-        FrameCipher { send: Direction::new(keys.send), recv: Direction::new(keys.recv), rekey_messages, mac: keys.mac }
-    }
-
-    pub fn mac_key(&self) -> [u8; 32] {
-        self.mac
+        FrameCipher { send: Direction::new(keys.send), recv: Direction::new(keys.recv), rekey_messages }
     }
 
     pub fn encrypt(&mut self, plaintext: &[u8]) -> Vec<u8> {
