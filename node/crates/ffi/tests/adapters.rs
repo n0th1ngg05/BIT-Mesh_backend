@@ -264,3 +264,23 @@ fn starting_with_bad_input_or_no_central_is_an_error_not_a_crash() {
     assert!(matches!(start(cfg("central")), Err(FfiError::Input { .. })));
     assert!(matches!(start(cfg("http://127.0.0.1:1")), Err(FfiError::Runtime { .. })));
 }
+
+// ---------- helpers the Android tests call through the bindings ----------
+#[test]
+fn the_exported_verifier_accepts_good_signatures_and_refuses_anything_else() {
+    let f = Fake::new(Fault::None);
+    let sig = f.inner.sign("tx", b"abc").0.to_vec();
+    let pk = f.inner.signing_key().0.to_vec();
+    assert!(verify_signature(pk.clone(), "tx".into(), b"abc".to_vec(), sig.clone()));
+    assert!(!verify_signature(pk.clone(), "tx".into(), b"abd".to_vec(), sig.clone()));
+    assert!(!verify_signature(pk.clone(), "tx".into(), b"abc".to_vec(), sig[..63].to_vec()), "wrong length");
+    assert!(!verify_signature(pk[..32].to_vec(), "tx".into(), b"abc".to_vec(), sig), "wrong key length");
+}
+
+#[test]
+fn the_exported_address_derivation_matches_the_key_store() {
+    let f = Fake::new(Fault::None);
+    let addr = address_from_signing_key(f.inner.signing_key().0.to_vec()).unwrap();
+    assert_eq!(addr, f.inner.address().0.to_vec());
+    assert!(address_from_signing_key(vec![1; 32]).unwrap_err().to_string().contains("33"));
+}

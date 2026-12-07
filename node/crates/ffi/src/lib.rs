@@ -422,3 +422,20 @@ impl BitmeshNode {
         self.faults.take()
     }
 }
+
+// ---------- helpers for the platform's own tests ----------
+/// True only for a valid low-S signature by `public_key` (33 bytes) over `domain` and `ssz`; anything malformed is false.
+#[uniffi::export]
+pub fn verify_signature(public_key: Vec<u8>, domain: String, ssz: Vec<u8>, signature: Vec<u8>) -> bool {
+    let (Ok(pk), Ok(sig)) = (exact::<33>("public_key", public_key), exact::<64>("signature", signature)) else {
+        return false;
+    };
+    bitmesh_auth::verify(&PublicKeyBytes(pk), &domain, &ssz, &SignatureBytes(sig))
+}
+
+/// The address (20 bytes) of a signing key (33 bytes): the first 20 bytes of its SHA-256 [P-29].
+#[uniffi::export]
+pub fn address_from_signing_key(public_key: Vec<u8>) -> Result<Vec<u8>, FfiError> {
+    let pk = exact::<33>("public_key", public_key).map_err(input)?;
+    Ok(bitmesh_contracts::address_from_key(&PublicKeyBytes(pk)).0.to_vec())
+}

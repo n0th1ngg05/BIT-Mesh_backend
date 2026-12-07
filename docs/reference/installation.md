@@ -138,7 +138,7 @@ npm run dev       # dev server on port 5173
 The frontend framework is still listed as open (OPEN-036); if the team changes it, this section changes with it.
 
 ## 9. Android toolchain (phase 8, specified, not verified)
-Needed to build the Android library `node/android` and run its instrumented tests. Minimum SDK 31 (Android 12); ABIs `arm64-v8a` (phones)
+Needed to build the Android library `app/android` (decision 0006) and run its instrumented tests. Minimum SDK 31 (Android 12); ABIs `arm64-v8a` (phones)
 and `x86_64` (emulator). Versions are not chosen yet; the phase 8 builder pins them.
 
 | What | Notes |

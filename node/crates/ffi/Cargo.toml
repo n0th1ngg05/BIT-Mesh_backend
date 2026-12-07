@@ -21,3 +21,12 @@ bitmesh-contracts = { path = "../../../contracts/rust" }
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros"] }
 tempfile = "3"
+
+[features]
+# Builds the `uniffi-bindgen` tool that writes the Kotlin bindings (android build script).
+cli = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]

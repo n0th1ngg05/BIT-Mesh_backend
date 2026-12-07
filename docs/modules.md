@@ -326,15 +326,15 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Consult:** Unassigned
 - **Status:** phase 8 task 2 done: UniFFI crate (`KeyStoreAdapter`, `BatteryAdapter`, `TelemetryAdapter`, `BitmeshNode`, records, `FfiError`), 9 Rust tests with fake callbacks; Kotlin bindings not generated yet (task 3); not run on a JVM
 
-## `backend/node/android`
+## `app/android` (moved from `backend/node/android`, decision 0006)
 - **Purpose:** Android library module (phase 8, 11)
 - **Belongs:** Keystore provider, node service, BLE relay link, local network manager
 - **Does not belong:** User-facing app screens
 - **May depend on:** ffi (generated bindings)
-- **Decisions:** Master blueprint 3 (decision 0002)
-- **Open items:** 019-021, 023
+- **Decisions:** Master blueprint 3 (decision 0002), decision 0006
+- **Open items:** 019-021, 023, 104
 - **Consult:** Mizan (hardware aspects)
-- **Status:** not started
+- **Status:** phase 8 tasks 3 to 5 written (Gradle module, `build-native.sh`, `KeyStoreProvider`, `BatteryProvider`, `TelemetryPoster`, `NodeService`, `BitmeshClient`, instrumented tests); never compiled or run (no Android toolchain here); see `docs/reference/android.md`
 
 ## `backend/relay/firmware`
 - **Purpose:** ESP32 + SX1262 firmware in C (phase 10)
