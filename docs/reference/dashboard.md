@@ -56,3 +56,14 @@ Tests: `tests/dashboard/test_testbench.py` (39).
 - Start-up: `python -m dashboard.app` or `bitmesh-dashboard` (port 8200) reads `BITMESH_MODE`, `BITMESH_CONFIG_DIR`, `BITMESH_OVERRIDES`, `BITMESH_VIEWER_TOKEN`, `BITMESH_OPERATOR_TOKEN`, `BITMESH_NODE_TOKEN` (all required, all different), `BITMESH_CENTRAL_URL` (default `http://127.0.0.1:8100`), `BITMESH_CENTRAL_ADMIN_TOKEN` (required), `BITMESH_RUN_DIR`, `BITMESH_CONTROL_URL` (testbench). A missing or wrong value stops the start with a message naming it.
 - Run by hand (testbench, last done on 2026-12-08): the service started, `POST /api/telemetry` with the 14 sample events answered `{"accepted": 14}`, `/api/pools`, `/api/testbench/conditions` and `/api/live` (seven snapshot messages) answered. It was not run together with the launcher and a central server yet.
 Tests: `tests/dashboard/test_live.py` (8). Whole dashboard suite: 90 tests, no database needed.
+
+## Run list and run reports (phase 7 task 4) [OPEN-099]
+Testbench only, operator token (production: 403 `not_testbench`).
+- `GET /api/testbench/runs` -> newest first, list of `{id, label, mode, started_ms, stopped_ms, active, status, has_report}` plus `reason` when a scenario ended early. `status`: `running` (the open run), `complete`, `incomplete` (a scenario ended early or was interrupted, or the run was never stopped) or `manual` (stopped by hand, no scenario). Folders that are not runs (the launcher's own folders) are not listed.
+- `GET /api/testbench/runs/{id}` (as in task 4 above) now also returns `status`, `scenario` (`scenario.json`: `{name, status, reason, steps_done, steps_total, expectations[{check, wanted, got, ok}], warnings[]}` or null), `report` (the text of `report.md` or null) and `metrics` (`metrics.json`, or computed from the folder when there is none, or null when the folder cannot be read). The metrics fields are in `docs/reference/evaluation.md`.
+Tests: `tests/dashboard/test_run_reports.py` (7).
+
+## Types the frontend found (OPEN-090, OPEN-091)
+- `GET /api/transactions`: `reason` is the **integer code 0 to 12** of master 6.4 (0 ok, 1 bad_signature, 2 bad_h2, 3 bad_h1, 4 bad_nonce, 5 pending_exists, 6 insufficient_balance, 7 over_offline_cap, 8 stale_timestamp, 9 unknown_account, 10 pool_locked, 11 same_sender_receiver, 12 zero_amount), or null; `latency_ms` is a number and can be fractional.
+- `GET /api/elections`: `validators` and `relayers` are **counts** (integers), as in the telemetry `election_result`; the address lists are on `/api/pools`.
+

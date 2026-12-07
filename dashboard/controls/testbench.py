@@ -196,6 +196,11 @@ def runs(body: RunBody, request: Request) -> dict:
         raise HTTPException(409, "no run is active") from None
 
 
+@router.get("/runs", dependencies=[Depends(require("operator"))])
+def list_runs(request: Request) -> list:
+    return request.app.state.runs.list()
+
+
 @router.get("/runs/{run_id}", dependencies=[Depends(require("operator"))])
 def get_run(run_id: str, request: Request) -> dict:
     found = request.app.state.runs.get(run_id)

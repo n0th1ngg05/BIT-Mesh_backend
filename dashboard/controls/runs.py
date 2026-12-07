@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from bitmesh_contracts.config import Config, Mode
+from dashboard.monitoring.metrics import MetricsError, compute
 
 LABEL = re.compile(r"^[A-Za-z0-9._-]{0,40}$")
 RUN_ID = re.compile(r"^\d{8}T\d{6}Z(-[A-Za-z0-9._-]{1,40})?$")
@@ -115,12 +116,66 @@ class RunStore:
             return meta
 
     def get(self, run_id: str) -> dict | None:
+        """The run record, its counts, its status, and what a scenario run left in its folder: `scenario` (outcome), `report` (report.md text)
+        and `metrics` (metrics.json, or computed from the folder when there is none; null when the folder cannot be read)."""
         with self._lock:
             meta = self._read_meta(run_id)
             if meta is None:
                 return None
-            return dict(meta, active=self._open is not None and self._open["id"] == run_id,
-                        events=self._count(run_id, "events.jsonl"), conditions_recorded=self._count(run_id, "conditions.jsonl"))
+            scenario = self._read_json(run_id, "scenario.json")
+            stored = self._read_json(run_id, "metrics.json")
+            return dict(meta, active=self._is_open(run_id), status=self._status(meta, scenario),
+                        events=self._count(run_id, "events.jsonl"), conditions_recorded=self._count(run_id, "conditions.jsonl"),
+                        scenario=scenario, report=self._read_text(run_id, "report.md"),
+                        metrics=stored if stored is not None else self._computed_metrics(run_id))
+
+    def list(self) -> list[dict]:
+        """Every run folder, newest first: id, label, mode, times, `active`, `status` (running, complete, incomplete, manual), `has_report`,
+        and `reason` when a scenario ended early [OPEN-099]."""
+        with self._lock:
+            if not self.run_dir.is_dir():
+                return []
+            rows = []
+            for folder in self.run_dir.iterdir():
+                meta = self._read_meta(folder.name)
+                if meta is None:
+                    continue
+                scenario = self._read_json(folder.name, "scenario.json")
+                row = {k: meta.get(k) for k in ("id", "label", "mode", "started_ms", "stopped_ms")}
+                row.update(active=self._is_open(folder.name), status=self._status(meta, scenario), has_report=(folder / "report.md").exists())
+                if scenario and scenario.get("reason"):
+                    row["reason"] = scenario["reason"]
+                rows.append(row)
+            return sorted(rows, key=lambda r: (r["started_ms"], r["id"]), reverse=True)
+
+    def _is_open(self, run_id: str) -> bool:
+        return self._open is not None and self._open["id"] == run_id
+
+    def _status(self, meta: dict, scenario: dict | None) -> str:
+        if self._is_open(meta["id"]):
+            return "running"
+        if meta["stopped_ms"] is None:
+            return "incomplete"          # never stopped, and not the run that is open now
+        return "manual" if scenario is None else scenario.get("status", "incomplete")
+
+    def _read_text(self, run_id: str, name: str) -> str | None:
+        try:
+            return (self.run_dir / run_id / name).read_text(encoding="utf-8")
+        except OSError:
+            return None
+
+    def _read_json(self, run_id: str, name: str):
+        text = self._read_text(run_id, name)
+        try:
+            return None if text is None else json.loads(text)
+        except ValueError:
+            return None
+
+    def _computed_metrics(self, run_id: str) -> dict | None:
+        try:
+            return compute(self.run_dir / run_id).to_dict()
+        except (MetricsError, ValueError, KeyError, TypeError):
+            return None
 
     # ---- recording ----
     def _append(self, name: str, row: dict) -> None:

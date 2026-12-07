@@ -187,6 +187,8 @@ class ScenarioRunner:
         metrics = self._metrics(folder, warnings)
         expectations = _check_expectations(sc.get("expect", {}), metrics)
         result = ScenarioResult(run_id, status, reason, done, len(sc["steps"]), expectations, warnings)
+        (folder / "scenario.json").write_text(json.dumps({"name": sc["name"], "status": status, "reason": reason, "steps_done": done, "steps_total": len(sc["steps"]),
+                                                          "expectations": expectations, "warnings": warnings}, indent=2))
         result.report_path = folder / "report.md"
         result.report_path.write_text(_report(sc, result, metrics))
         return result

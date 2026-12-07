@@ -63,3 +63,8 @@ One file per row of proposal P-38 (the LoRa relay row belongs to phase 10). Ever
 
 Tests: `tests/dashboard/test_scenarios_set.py` (33: each file validates, is named after its file, uses only real configuration keys, waits for its pool before acting, has the attack kinds and the 29 % / 40 % steps). These files were written before their tests, so the tests did not fail first. **None of the scenarios has been run against a real stack, and the end-to-end test the plan asks for is not written yet** (all tests are run last, at Humza's request).
 
+## Run reports in the dashboard (task 4) [OPEN-099]
+Backend: `RunStore.list()` and the extended `RunStore.get()` (`dashboard/controls/runs.py`), routes `GET /api/testbench/runs` and `GET /api/testbench/runs/{id}` (shapes in `docs/reference/dashboard.md`). The scenario runner leaves `scenario.json` (name, status, reason, steps done, expectations, warnings) next to `report.md` and `metrics.json`, which is how the list tells `complete` from `incomplete`.
+Frontend: the Runs view (`frontend/system-status/Runs.tsx`) is the frontend chat's part and **not built yet**; see `docs/frontend-handoff-update-2.md`.
+Tests: `tests/dashboard/test_run_reports.py` (7) and the `scenario.json` test in `tests/dashboard/test_scenario_runner.py`.
+

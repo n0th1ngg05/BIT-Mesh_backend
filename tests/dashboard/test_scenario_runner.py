@@ -477,3 +477,13 @@ def test_bitmesh_dashboard_run_scenario_hands_over_to_the_runner(monkeypatch):
     with pytest.raises(SystemExit) as e:
         dashboard.app.main()
     assert e.value.code == 7 and seen["argv"] == ["x.json", "--label", "L"]
+
+
+def test_the_outcome_of_the_scenario_is_kept_in_the_run_folder(env, tmp_path):
+    clock, api, runner = env
+    api.fail_on = "load"
+    result = runner.run(scenario(steps=[{"at_s": 0, "action": "tx", "args": {"from": 0, "to": 1, "amount": 1}}, {"at_s": 1, "action": "load", "args": {"tps": 1, "seconds": 1}}],
+                                 expect={"rejected_reason_counts": {"bad_h2": ">=1"}}))
+    kept = json.loads((tmp_path / result.run_id / "scenario.json").read_text())
+    assert kept["name"] == "demo" and kept["status"] == "incomplete" and "launcher unreachable" in kept["reason"]
+    assert kept["steps_done"] == 1 and kept["steps_total"] == 2 and kept["expectations"][0]["check"] == "rejected_reason_counts.bad_h2" and kept["warnings"] == []
