@@ -274,7 +274,7 @@ fn starting_with_bad_input_or_no_central_is_an_error_not_a_crash() {
         listen_port: 0,
     };
     let listener = Arc::new(Collect(Mutex::new(vec![]), false));
-    let start = |c: NodeConfig| BitmeshNode::start(c, f.clone(), Arc::new(Level(50, false)), listener.clone());
+    let start = |c: NodeConfig| BitmeshNode::start(c, f.clone(), Arc::new(Level(50, false)), listener.clone(), None);
     assert!(matches!(start(cfg("central")), Err(FfiError::Input { .. })));
     assert!(matches!(start(cfg("http://127.0.0.1:1")), Err(FfiError::Runtime { .. })));
 }
@@ -327,4 +327,33 @@ fn attestation_evidence_is_the_ssz_of_the_two_chains() {
     assert_eq!(enc, vec![vec![4, 5, 6]]);
     assert!(attestation_evidence(vec![vec![0; 5000]], vec![]).is_err(), "a certificate over 4096 bytes is refused");
     assert!(attestation_evidence(vec![vec![1]; 9], vec![]).is_err(), "more than 8 certificates is refused");
+}
+
+// ---------- phase 10: the relay bridge ----------
+struct Pipe(Mutex<Vec<Vec<u8>>>);
+impl RelayLink for Pipe {
+    fn write(&self, bytes: Vec<u8>) -> Result<(), FfiError> {
+        self.0.lock().unwrap().push(bytes);
+        Ok(())
+    }
+}
+
+/// SLIP end byte and a Status host frame (kind 2, relay 0, type byte) the way the relay sends it.
+fn status_frame(t: u8) -> Vec<u8> {
+    vec![0xC0, 2, 0, 0, t, 0, 0, 0, 1, 0xC0]
+}
+
+#[test]
+fn the_relay_bridge_counts_what_the_relay_reports_and_ignores_noise() {
+    let bridge = RelayBridge::new(Arc::new(Pipe(Mutex::new(vec![]))));
+    assert_eq!(bridge.stats().acks, 0);
+    bridge.feed(status_frame(3)); // acknowledged
+    bridge.feed(status_frame(4)); // failed
+    bridge.feed(vec![0xC0, 9, 0xC0]); // a host frame too short to mean anything
+    let s = bridge.stats();
+    assert_eq!((s.acks, s.send_failures, s.bad_host_frames), (1, 1, 1));
+    assert_eq!(bridge.take_faults(), None);
+    bridge.close(); // closing twice or feeding afterwards must not panic
+    bridge.close();
+    bridge.feed(status_frame(3));
 }

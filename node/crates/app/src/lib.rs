@@ -11,4 +11,5 @@ mod roles;
 pub mod run_recorder;
 pub mod runtime;
 
+pub use bitmesh_network::relay::RelayTransport;
 pub use runtime::{ensure_enrolled, run_node, start_node, NodeDeps, NodeHandle, NodeStatus, RuntimeError, TxOutcome};

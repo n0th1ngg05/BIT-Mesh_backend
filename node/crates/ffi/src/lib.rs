@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use bitmesh_app::mode::Mode;
+use bitmesh_app::RelayTransport;
 use bitmesh_app::platform::{self, BatteryInfo, NodeConfigInput, PlatformDeps, PlatformError, TelemetryEvent, TelemetrySink};
 use bitmesh_auth::keys::EnrolmentProof;
 use bitmesh_auth::KeyStore;
@@ -87,6 +88,78 @@ pub trait AndroidBattery: Send + Sync {
 #[uniffi::export(with_foreign)]
 pub trait TelemetryListener: Send + Sync {
     fn on_event(&self, json: String) -> Result<(), FfiError>;
+}
+
+/// The phone's link to a LoRa relay (phase 10): writes SLIP bytes to the relay, over Bluetooth LE on Android. Called on a
+/// runtime thread: queue the bytes and return. Bytes from the relay go to `RelayBridge::feed`.
+#[uniffi::export(with_foreign)]
+pub trait RelayLink: Send + Sync {
+    fn write(&self, bytes: Vec<u8>) -> Result<(), FfiError>;
+}
+
+/// Counters of the relay link (they feed telemetry).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RelayStatsRecord {
+    pub bytes_sent: u64,
+    pub bytes_received: u64,
+    pub messages_sent: u64,
+    pub messages_received: u64,
+    pub send_failures: u64,
+    pub acks: u64,
+    pub bad_host_frames: u64,
+}
+
+/// The node's end of the relay link. Create it with the Bluetooth link, pass it to `BitmeshNode.start`, and give it every
+/// byte the relay sends.
+#[derive(uniffi::Object)]
+pub struct RelayBridge {
+    transport: Arc<RelayTransport>,
+    faults: Faults,
+}
+
+#[uniffi::export]
+impl RelayBridge {
+    #[uniffi::constructor]
+    pub fn new(link: Arc<dyn RelayLink>) -> Arc<Self> {
+        let faults = Faults::default();
+        let f = faults.clone();
+        let transport = RelayTransport::external(move |bytes| match guarded(|| link.write(bytes)) {
+            Ok(()) => Ok(()),
+            Err(why) => {
+                f.record("relay link", &why);
+                Err(why)
+            }
+        });
+        Arc::new(RelayBridge { transport, faults })
+    }
+
+    /// Bytes read from the relay (any number, any split).
+    pub fn feed(&self, bytes: Vec<u8>) {
+        self.transport.feed(&bytes);
+    }
+
+    pub fn stats(&self) -> RelayStatsRecord {
+        let s = self.transport.stats();
+        RelayStatsRecord {
+            bytes_sent: s.bytes_sent,
+            bytes_received: s.bytes_received,
+            messages_sent: s.messages_sent,
+            messages_received: s.messages_received,
+            send_failures: s.send_failures,
+            acks: s.acks,
+            bad_host_frames: s.bad_host_frames,
+        }
+    }
+
+    /// Failures of the Bluetooth write callback not yet taken.
+    pub fn take_faults(&self) -> Option<String> {
+        self.faults.take()
+    }
+
+    /// Ends the link (the Bluetooth connection was lost); requests waiting on it fail.
+    pub fn close(&self) {
+        self.transport.close();
+    }
 }
 
 // ---------- faults ----------
@@ -372,6 +445,7 @@ impl BitmeshNode {
         keys: Arc<dyn AndroidKeyStore>,
         battery: Arc<dyn AndroidBattery>,
         telemetry: Arc<dyn TelemetryListener>,
+        relay: Option<Arc<RelayBridge>>,
     ) -> Result<Arc<Self>, FfiError> {
         let input = config.into_input()?;
         let faults = Faults::default();
@@ -379,6 +453,7 @@ impl BitmeshNode {
             keys: Arc::new(KeyStoreAdapter::new(keys, faults.clone())?),
             battery: Arc::new(BatteryAdapter::new(battery, faults.clone())),
             telemetry: Arc::new(TelemetryAdapter::new(telemetry, faults.clone())),
+            relay: relay.map(|r| r.transport.clone()),
         };
         let inner = platform::start_node(input, deps)?;
         Ok(Arc::new(BitmeshNode { inner, faults }))

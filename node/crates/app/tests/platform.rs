@@ -79,7 +79,7 @@ impl BatteryInfo for Fixed {
 
 fn deps() -> PlatformDeps {
     let mut rng = rand::rngs::StdRng::seed_from_u64(7);
-    PlatformDeps { keys: Arc::new(SoftwareKeyStore::generate(&mut rng)), battery: Arc::new(Fixed(80)), telemetry: Arc::new(NullSink) }
+    PlatformDeps { keys: Arc::new(SoftwareKeyStore::generate(&mut rng)), battery: Arc::new(Fixed(80)), telemetry: Arc::new(NullSink), relay: None }
 }
 
 fn input(dir: &Path) -> NodeConfigInput {

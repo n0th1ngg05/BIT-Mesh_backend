@@ -10,6 +10,7 @@ pub use bitmesh_audit::{EventBody, NodeMode, RoleName, TelemetryEvent, Telemetry
 use bitmesh_auth::certs::TrustAnchor;
 use bitmesh_auth::KeyStore;
 use bitmesh_contracts::{Address, CentralLink, Clock, PublicKeyBytes, SystemClock};
+use bitmesh_network::relay::RelayTransport;
 use bitmesh_network::{Libp2pNetwork, NetConfig};
 pub use bitmesh_storage::{MyTx, TxDirection};
 use bitmesh_storage::{NodeStore, SqliteStore};
@@ -31,6 +32,9 @@ pub struct PlatformDeps {
     pub keys: Arc<dyn KeyStore>,
     pub battery: Arc<dyn BatteryInfo>,
     pub telemetry: Arc<dyn TelemetrySink>,
+    /// The LoRa relay link, when the host has one (a serial port or the phone's Bluetooth link). Peers with a registered
+    /// relay id that cannot be reached over IP are reached through it (phase 10).
+    pub relay: Option<Arc<RelayTransport>>,
 }
 
 /// Everything the host knows at start. `config_dir_contents` holds `(file name, text)` for `baseline.toml`,
@@ -223,6 +227,9 @@ pub fn start_node(input: NodeConfigInput, deps: PlatformDeps) -> Result<NodeHand
         nc.listen_port = input.listen_port;
         let (net, events) = Libp2pNetwork::start(nc, deps.keys.clone()).await.map_err(|e| PlatformError::Network(e.to_string()))?;
         let net = Arc::new(net);
+        if let Some(relay) = deps.relay.clone() {
+            net.attach_relay(relay);
+        }
         let node_deps = NodeDeps {
             clock: clock.clone(),
             keys: deps.keys.clone(),
