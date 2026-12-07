@@ -13,8 +13,9 @@ from fastapi.responses import JSONResponse
 from bitmesh_contracts.codes import ErrorCode
 from bitmesh_contracts.config import Config, Mode
 
+from dashboard.controls import reviews
 from dashboard.controls.auth import ApiError, Tokens, require
-from dashboard.monitoring import intake, routes
+from dashboard.monitoring import central_routes, intake, routes
 
 log = logging.getLogger("bitmesh.dashboard")
 PORT = 8200
@@ -43,6 +44,8 @@ def create_app(config: Config, mode: Mode, central_client, state, run_store, tok
 
     app.include_router(intake.router)
     app.include_router(routes.router)
+    app.include_router(central_routes.router)
+    app.include_router(reviews.router)
 
     if mode is Mode.PRODUCTION:
         @app.api_route("/api/testbench/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], dependencies=[Depends(require("operator"))])

@@ -204,7 +204,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Rules 3-4
 - **Open items:** 036, 040, 041, 073
 - **Consult:** Unassigned
-- **Status:** phase 6 task 2 done: telemetry intake (`intake.py`), `LiveState` (`state.py`) and the read routes (`routes.py`); central proxy is task 3
+- **Status:** phase 6 task 2 done: telemetry intake (`intake.py`), `LiveState` (`state.py`) and the read routes (`routes.py`); phase 6 task 3 done: `CentralClient`, `/api/audit`, `/api/reviews`, `/api/central/status`, review decisions (`controls/reviews.py`)
 
 ## `backend/dashboard/controls`
 - **Purpose:** System and simulation controls
