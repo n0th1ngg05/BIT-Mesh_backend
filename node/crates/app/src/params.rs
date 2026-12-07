@@ -59,8 +59,8 @@ impl RuntimeParams {
             probe_ms: ms(c.get_u64("pool.probe_seconds")?),
             start_reports: c.get_u64("pool.start_reports")? as usize,
             min_members: c.get_u64("pool.min_members")? as usize,
-            gather_min_ms: c.get_u64("pool.gather_window_min_minutes")? * 60_000,
-            gather_max_ms: c.get_u64("pool.gather_window_max_minutes")? * 60_000,
+            gather_min_ms: (c.get_f64("pool.gather_window_min_minutes")? * 60_000.0) as u64, // fractions allowed: the example overrides use 0.5
+            gather_max_ms: (c.get_f64("pool.gather_window_max_minutes")? * 60_000.0) as u64,
             gather_extend_ms: ms(c.get_u64("pool.gather_extend_seconds")?),
             member_settle_ms: ms(c.get_u64("pool.member_settle_seconds")?),
             production_max_nodes: c.get_u64("pool.production_max_nodes")? as usize,

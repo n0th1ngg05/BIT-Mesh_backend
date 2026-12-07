@@ -34,11 +34,11 @@ impl Node {
         }
     }
 
-    pub(crate) fn build_pool_tx(&self, receiver: Address, amount: u64, nonce: Option<u64>) -> Option<SignedTx> {
+    pub(crate) fn build_pool_tx(&self, receiver: Address, amount: u64, nonce: Option<u64>, time_offset_ms: i64) -> Option<SignedTx> {
         let c = self.ctx.as_ref()?;
         let key = c.pool_key?;
         let nonce = nonce.unwrap_or_else(|| c.ledger.account(&self.me).map(|a| a.last_nonce).unwrap_or(self.balance_cert.last_nonce) + 1);
-        Some(build_tx(self.ks.as_ref(), receiver, amount, nonce, self.now(), Some((&key, &c.pool_id)), self.cfg.rotation_s))
+        Some(build_tx(self.ks.as_ref(), receiver, amount, nonce, self.now().saturating_add_signed(time_offset_ms), Some((&key, &c.pool_id)), self.cfg.rotation_s))
     }
 
     pub(crate) fn cmd_submit_signed(&mut self, tx: SignedTx, reply: oneshot::Sender<TxOutcome>) {

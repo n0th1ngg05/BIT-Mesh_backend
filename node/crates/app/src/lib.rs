@@ -1,9 +1,12 @@
 pub mod conditions_poll;
 pub mod config;
+pub mod control_api;
+pub mod launcher;
 pub mod mode;
 pub mod params;
 pub mod phase2_vectors;
 mod roles;
+pub mod run_recorder;
 pub mod runtime;
 
-pub use runtime::{run_node, start_node, NodeDeps, NodeHandle, NodeStatus, RuntimeError, TxOutcome};
+pub use runtime::{ensure_enrolled, run_node, start_node, NodeDeps, NodeHandle, NodeStatus, RuntimeError, TxOutcome};

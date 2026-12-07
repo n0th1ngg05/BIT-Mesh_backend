@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use async_trait::async_trait;
 use bitmesh_auth::KeyStore;
 use bitmesh_contracts::{encode_frame, Address, DeviceCertificate, Envelope, ErrorMsg, Hash32, IssuerCertificate, MsgType, NetError, SessionHello, SignatureBytes};
-use libp2p::{Multiaddr, PeerId};
+pub use libp2p::{Multiaddr, PeerId};
 use ssz::{Decode, Encode};
 use tokio::sync::mpsc;
 

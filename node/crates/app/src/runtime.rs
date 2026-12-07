@@ -94,7 +94,7 @@ pub(crate) enum Cmd {
     Submit { receiver: Address, amount: u64, reply: oneshot::Sender<TxOutcome> },
     SubmitSigned { tx: SignedTx, reply: oneshot::Sender<TxOutcome> },
     SubmitCentral { receiver: Address, amount: u64, reply: oneshot::Sender<TxOutcome> },
-    BuildPoolTx { receiver: Address, amount: u64, nonce: Option<u64>, reply: oneshot::Sender<Option<SignedTx>> },
+    BuildPoolTx { receiver: Address, amount: u64, nonce: Option<u64>, time_offset_ms: i64, reply: oneshot::Sender<Option<SignedTx>> },
     Status(oneshot::Sender<NodeStatus>),
 }
 
@@ -139,7 +139,12 @@ impl NodeHandle {
     /// Build (but do not send) a pool transaction signed and stamped like a real one; `nonce` None means the next one.
     /// Used by the testbench to replay and tamper.
     pub async fn build_pool_tx(&self, receiver: Address, amount: u64, nonce: Option<u64>) -> Result<Option<SignedTx>, RuntimeError> {
-        self.ask(|reply| Cmd::BuildPoolTx { receiver, amount, nonce, reply }).await
+        self.build_pool_tx_at(receiver, amount, nonce, 0).await
+    }
+
+    /// Like `build_pool_tx`, with the transaction time moved by `time_offset_ms` (the wrong-epoch attack).
+    pub async fn build_pool_tx_at(&self, receiver: Address, amount: u64, nonce: Option<u64>, time_offset_ms: i64) -> Result<Option<SignedTx>, RuntimeError> {
+        self.ask(|reply| Cmd::BuildPoolTx { receiver, amount, nonce, time_offset_ms, reply }).await
     }
 
     /// Always the central path; refused while the node is pool-locked [N-01].
@@ -239,32 +244,44 @@ impl ChallengeSource for Combined {
     }
 }
 
+/// The certificates the node keeps: read from the store, or fetched from central by enrolment (attestation 0, testbench)
+/// and stored. The launcher calls this before the network starts because the network needs the node's certificates.
+pub async fn ensure_enrolled(
+    central: &Arc<dyn CentralLink>,
+    challenge: &Arc<dyn ChallengeSource>,
+    keys: &dyn KeyStore,
+    clock: &dyn Clock,
+    anchor: &TrustAnchor,
+    store: &dyn NodeStore,
+) -> Result<(DeviceCertificate, IssuerCertificate, BalanceCertificate), RuntimeError> {
+    let stored = (|| {
+        Some((
+            kv_get::<DeviceCertificate>(store, "device_cert")?,
+            kv_get::<IssuerCertificate>(store, "issuer_cert")?,
+            kv_get::<BalanceCertificate>(store, "balance_cert")?,
+        ))
+    })();
+    if let Some(t) = stored {
+        return Ok(t);
+    }
+    let both = Combined { link: central.clone(), challenge: challenge.clone() };
+    let resp = bitmesh_sync::enrol(&both, keys, clock, bitmesh_contracts::Attestation::Simulated, vec![], anchor)
+        .await
+        .map_err(|e| RuntimeError::Enrol(e.to_string()))?;
+    let put = |k: &str, v: Vec<u8>| store.put_kv(k, &v).map_err(|e| RuntimeError::Storage(e.to_string()));
+    put("device_cert", resp.device_cert.as_ssz_bytes())?;
+    put("issuer_cert", resp.issuer_cert.as_ssz_bytes())?;
+    put("balance_cert", resp.balance_cert.as_ssz_bytes())?;
+    Ok((resp.device_cert, resp.issuer_cert, resp.balance_cert))
+}
+
 /// Start a node: enrol if it has no certificate yet, resume a stored pool, then run until `shutdown` is cancelled
 /// or `NodeHandle::stop` is called.
 pub async fn start_node(deps: NodeDeps, shutdown: CancellationToken) -> Result<NodeHandle, RuntimeError> {
     let me = deps.keys.address();
     let now = deps.clock.now_ms();
-    let stored: Option<(DeviceCertificate, IssuerCertificate, BalanceCertificate)> = (|| {
-        Some((
-            kv_get::<DeviceCertificate>(deps.store.as_ref(), "device_cert")?,
-            kv_get::<IssuerCertificate>(deps.store.as_ref(), "issuer_cert")?,
-            kv_get::<BalanceCertificate>(deps.store.as_ref(), "balance_cert")?,
-        ))
-    })();
-    let (device_cert, issuer_cert, balance_cert) = match stored {
-        Some(t) => t,
-        None => {
-            let both = Combined { link: deps.central.clone(), challenge: deps.challenge.clone() };
-            let resp = bitmesh_sync::enrol(&both, deps.keys.as_ref(), deps.clock.as_ref(), bitmesh_contracts::Attestation::Simulated, vec![], &deps.anchor)
-                .await
-                .map_err(|e| RuntimeError::Enrol(e.to_string()))?;
-            let put = |k: &str, v: Vec<u8>| deps.store.put_kv(k, &v).map_err(|e| RuntimeError::Storage(e.to_string()));
-            put("device_cert", resp.device_cert.as_ssz_bytes())?;
-            put("issuer_cert", resp.issuer_cert.as_ssz_bytes())?;
-            put("balance_cert", resp.balance_cert.as_ssz_bytes())?;
-            (resp.device_cert, resp.issuer_cert, resp.balance_cert)
-        }
-    };
+    let (device_cert, issuer_cert, balance_cert) =
+        ensure_enrolled(&deps.central, &deps.challenge, deps.keys.as_ref(), deps.clock.as_ref(), &deps.anchor, deps.store.as_ref()).await?;
     let (int_tx, int_rx) = mpsc::unbounded_channel();
     let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
     let net_rx = deps.network.subscribe();
@@ -732,8 +749,8 @@ impl Node {
             Cmd::Submit { receiver, amount, reply } => self.cmd_submit(receiver, amount, reply),
             Cmd::SubmitSigned { tx, reply } => self.cmd_submit_signed(tx, reply),
             Cmd::SubmitCentral { receiver, amount, reply } => self.cmd_submit_central(receiver, amount, reply),
-            Cmd::BuildPoolTx { receiver, amount, nonce, reply } => {
-                let _ = reply.send(self.build_pool_tx(receiver, amount, nonce));
+            Cmd::BuildPoolTx { receiver, amount, nonce, time_offset_ms, reply } => {
+                let _ = reply.send(self.build_pool_tx(receiver, amount, nonce, time_offset_ms));
             }
             Cmd::Status(reply) => {
                 let ctx = self.ctx.as_ref();
