@@ -107,3 +107,22 @@ container!(BalanceCertResponse { balance_cert: BalanceCertificate, issuer_cert: 
 container!(CentralTxSubmit { tx: SignedTx });
 container!(CentralTxReceipt { tx_id: Hash32, approved: bool, reason: u8, balance_cert: BalanceCertificate });
 container!(ErrorMsg { code: u16, detail: ByteList<U256> });
+
+/// Builds the `EnrolRequest.evidence` bytes (SSZ `AttestationEvidence`) from two DER chains, leaf first. At most 8
+/// certificates per chain, each at most 4096 bytes.
+pub fn encode_attestation_evidence(sign_chain: Vec<Vec<u8>>, enc_chain: Vec<Vec<u8>>) -> Result<Vec<u8>, String> {
+    use ssz::Encode as _;
+    let chain = |name: &str, c: Vec<Vec<u8>>| -> Result<List<ByteList<U4096>, U8>, String> {
+        let items = c.into_iter().map(|d| ByteList::new(d).map_err(|e| format!("{name}: {e}"))).collect::<Result<Vec<_>, _>>()?;
+        List::new(items).map_err(|e| format!("{name}: {e}"))
+    };
+    Ok(AttestationEvidence { sign_chain: chain("sign_chain", sign_chain)?, enc_chain: chain("enc_chain", enc_chain)? }.as_ssz_bytes())
+}
+
+/// The two chains of `EnrolRequest.evidence`, or why it does not parse.
+pub fn decode_attestation_evidence(bytes: &[u8]) -> Result<(Vec<Vec<u8>>, Vec<Vec<u8>>), String> {
+    use ssz::Decode as _;
+    let ev = AttestationEvidence::from_ssz_bytes(bytes).map_err(|e| format!("{e:?}"))?;
+    let out = |c: &List<ByteList<U4096>, U8>| c.iter().map(|d| d.as_slice().to_vec()).collect::<Vec<_>>();
+    Ok((out(&ev.sign_chain), out(&ev.enc_chain)))
+}

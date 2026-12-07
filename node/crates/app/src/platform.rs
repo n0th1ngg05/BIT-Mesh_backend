@@ -61,6 +61,27 @@ pub enum PlatformError {
     Runtime(#[from] RuntimeError),
 }
 
+/// Asks central for an enrolment challenge (`GET /enrol/challenge`). A phone with hardware keys calls this before it
+/// makes its keys, because the key attestation must carry the challenge (phase 9). Blocking: call from a worker thread.
+pub fn fetch_enrol_challenge(central_url: &str) -> Result<[u8; 32], PlatformError> {
+    let base = central_url.trim().trim_end_matches('/');
+    if !(base.starts_with("http://") || base.starts_with("https://")) {
+        return Err(PlatformError::Input(format!("central_url must start with http:// or https://, got {central_url:?}")));
+    }
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| PlatformError::Network(format!("async runtime: {e}")))?;
+    rt.block_on(async {
+        let client = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().map_err(|e| PlatformError::Network(e.to_string()))?;
+        let resp = client.get(format!("{base}/enrol/challenge")).send().await.map_err(|e| PlatformError::Network(e.to_string()))?;
+        if !resp.status().is_success() {
+            return Err(PlatformError::Network(format!("central answered {} to /enrol/challenge", resp.status())));
+        }
+        let v: serde_json::Value = resp.json().await.map_err(|e| PlatformError::Network(format!("challenge: {e}")))?;
+        let hex = v["challenge"].as_str().unwrap_or_default().trim_start_matches("0x").to_string();
+        let bytes: Vec<u8> = (0..hex.len() / 2).filter_map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect();
+        bytes.try_into().map_err(|_| PlatformError::Network(format!("central sent a challenge that is not 32 bytes: {hex:?}")))
+    })
+}
+
 /// A battery reading as the runtime wants it: never above 100.
 pub fn battery_fn(info: Arc<dyn BatteryInfo>) -> Arc<dyn Fn() -> u8 + Send + Sync> {
     Arc::new(move || info.percent().min(100))

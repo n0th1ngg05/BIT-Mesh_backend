@@ -23,12 +23,14 @@ struct Fake {
     inner: SoftwareKeyStore,
     fault: Fault,
     attestation: u8,
+    challenge: Vec<u8>,
+    evidence: Vec<u8>,
 }
 
 impl Fake {
     fn new(fault: Fault) -> Arc<Fake> {
         let mut rng = rand::rngs::StdRng::seed_from_u64(11);
-        Arc::new(Fake { inner: SoftwareKeyStore::generate(&mut rng), fault, attestation: 2 })
+        Arc::new(Fake { inner: SoftwareKeyStore::generate(&mut rng), fault, attestation: 2, challenge: vec![], evidence: vec![] })
     }
     fn misbehave(&self) -> Result<(), FfiError> {
         match self.fault {
@@ -51,6 +53,12 @@ impl AndroidKeyStore for Fake {
     }
     fn attestation(&self) -> Result<u8, FfiError> {
         Ok(self.attestation)
+    }
+    fn enrolment_challenge(&self) -> Result<Vec<u8>, FfiError> {
+        Ok(self.challenge.clone())
+    }
+    fn enrolment_evidence(&self) -> Result<Vec<u8>, FfiError> {
+        Ok(self.evidence.clone())
     }
     fn sign(&self, domain: String, ssz: Vec<u8>) -> Result<Vec<u8>, FfiError> {
         self.misbehave()?;
@@ -139,6 +147,12 @@ fn identity_of_the_wrong_size_or_an_unknown_attestation_is_refused_at_constructi
         }
         fn attestation(&self) -> Result<u8, FfiError> {
             Ok(if self.0 == "attestation" { 7 } else { 1 })
+        }
+        fn enrolment_challenge(&self) -> Result<Vec<u8>, FfiError> {
+            Ok(vec![])
+        }
+        fn enrolment_evidence(&self) -> Result<Vec<u8>, FfiError> {
+            Ok(vec![])
         }
         fn sign(&self, _: String, _: Vec<u8>) -> Result<Vec<u8>, FfiError> {
             Ok(vec![0; 64])
@@ -283,4 +297,34 @@ fn the_exported_address_derivation_matches_the_key_store() {
     let addr = address_from_signing_key(f.inner.signing_key().0.to_vec()).unwrap();
     assert_eq!(addr, f.inner.address().0.to_vec());
     assert!(address_from_signing_key(vec![1; 32]).unwrap_err().to_string().contains("33"));
+}
+
+
+fn bound(challenge: Vec<u8>, evidence: Vec<u8>) -> Arc<Fake> {
+    let mut rng = rand::rngs::StdRng::seed_from_u64(12);
+    Arc::new(Fake { inner: SoftwareKeyStore::generate(&mut rng), fault: Fault::None, attestation: 2, challenge, evidence })
+}
+
+#[test]
+fn keys_made_for_an_enrolment_expose_their_challenge_and_evidence() {
+    let a = KeyStoreAdapter::new(bound(vec![7; 32], vec![1, 2, 3]), Faults::default()).unwrap();
+    let p = a.enrolment_proof().expect("a proof");
+    assert_eq!((p.challenge.0, p.evidence), ([7u8; 32], vec![1, 2, 3]));
+    let none = KeyStoreAdapter::new(bound(vec![], vec![]), Faults::default()).unwrap();
+    assert!(none.enrolment_proof().is_none(), "software or already enrolled keys carry no proof");
+}
+
+#[test]
+fn a_challenge_that_is_not_32_bytes_is_refused_at_start() {
+    assert!(KeyStoreAdapter::new(bound(vec![7; 31], vec![1]), Faults::default()).is_err());
+}
+
+#[test]
+fn attestation_evidence_is_the_ssz_of_the_two_chains() {
+    let bytes = attestation_evidence(vec![vec![1, 2], vec![3]], vec![vec![4, 5, 6]]).unwrap();
+    let (sign, enc) = bitmesh_contracts::decode_attestation_evidence(&bytes).unwrap();
+    assert_eq!(sign, vec![vec![1, 2], vec![3]]);
+    assert_eq!(enc, vec![vec![4, 5, 6]]);
+    assert!(attestation_evidence(vec![vec![0; 5000]], vec![]).is_err(), "a certificate over 4096 bytes is refused");
+    assert!(attestation_evidence(vec![vec![1]; 9], vec![]).is_err(), "more than 8 certificates is refused");
 }

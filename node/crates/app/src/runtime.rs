@@ -276,7 +276,7 @@ pub async fn ensure_enrolled(
         return Ok(t);
     }
     let both = Combined { link: central.clone(), challenge: challenge.clone() };
-    let resp = bitmesh_sync::enrol(&both, keys, clock, bitmesh_contracts::Attestation::Simulated, vec![], anchor)
+    let resp = bitmesh_sync::enrol(&both, keys, clock, keys.attestation(), vec![], anchor)
         .await
         .map_err(|e| RuntimeError::Enrol(e.to_string()))?;
     let put = |k: &str, v: Vec<u8>| store.put_kv(k, &v).map_err(|e| RuntimeError::Storage(e.to_string()));

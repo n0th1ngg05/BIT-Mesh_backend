@@ -182,7 +182,11 @@ pub async fn enrol<L: CentralLink + ChallengeSource + ?Sized>(
     evidence: Vec<u8>,
     anchor: &TrustAnchor,
 ) -> Result<EnrolResponse, NetError> {
-    let challenge = link.challenge().await?;
+    // hardware keys were made for one challenge and carry their evidence: use those, never a new challenge
+    let (challenge, attestation, evidence) = match ks.enrolment_proof() {
+        Some(p) => (p.challenge, ks.attestation(), p.evidence),
+        None => (link.challenge().await?, attestation, evidence),
+    };
     let request = EnrolRequest {
         challenge,
         signing_key: ks.signing_key(),

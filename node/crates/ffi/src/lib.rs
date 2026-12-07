@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use bitmesh_app::mode::Mode;
 use bitmesh_app::platform::{self, BatteryInfo, NodeConfigInput, PlatformDeps, PlatformError, TelemetryEvent, TelemetrySink};
+use bitmesh_auth::keys::EnrolmentProof;
 use bitmesh_auth::KeyStore;
-use bitmesh_contracts::{Address, Attestation, PublicKeyBytes, SignatureBytes};
+use bitmesh_contracts::{Address, Attestation, Hash32, PublicKeyBytes, SignatureBytes};
 
 uniffi::setup_scaffolding!();
 
@@ -65,6 +66,11 @@ pub trait AndroidKeyStore: Send + Sync {
     fn encryption_key(&self) -> Result<Vec<u8>, FfiError>;
     /// 0 simulated, 1 TEE, 2 StrongBox.
     fn attestation(&self) -> Result<u8, FfiError>;
+    /// The 32-byte central challenge these keys were made for (phase 9), or empty when they were not made for an
+    /// enrolment (software keys, or keys that are already enrolled).
+    fn enrolment_challenge(&self) -> Result<Vec<u8>, FfiError>;
+    /// The SSZ `AttestationEvidence` of those keys (see `attestation_evidence`); empty with an empty challenge.
+    fn enrolment_evidence(&self) -> Result<Vec<u8>, FfiError>;
     /// ECDSA P-256 over SHA-256 of the signing bytes of `domain` and `ssz`; 64 bytes, low-S.
     fn sign(&self, domain: String, ssz: Vec<u8>) -> Result<Vec<u8>, FfiError>;
     /// ECDH with the encryption key; 32 bytes.
@@ -149,6 +155,7 @@ pub struct KeyStoreAdapter {
     signing: PublicKeyBytes,
     encryption: PublicKeyBytes,
     attestation: Attestation,
+    proof: Option<EnrolmentProof>,
 }
 
 impl KeyStoreAdapter {
@@ -161,7 +168,15 @@ impl KeyStoreAdapter {
             guarded(|| cb.encryption_key()).and_then(|v| exact::<33>("encryption_key", v)).map_err(|m| bad(format!("encryption_key: {m}")))?;
         let code = guarded(|| cb.attestation()).map_err(|m| bad(format!("attestation: {m}")))?;
         let attestation = Attestation::try_from(code).map_err(|_| bad(format!("attestation must be 0, 1 or 2, got {code}")))?;
-        Ok(KeyStoreAdapter { cb, faults, address: Address(address), signing: PublicKeyBytes(signing), encryption: PublicKeyBytes(encryption), attestation })
+        let challenge = guarded(|| cb.enrolment_challenge()).map_err(|m| bad(format!("enrolment_challenge: {m}")))?;
+        let proof = if challenge.is_empty() {
+            None
+        } else {
+            let challenge = exact::<32>("enrolment challenge", challenge).map_err(|m| bad(m))?;
+            let evidence = guarded(|| cb.enrolment_evidence()).map_err(|m| bad(format!("enrolment_evidence: {m}")))?;
+            Some(EnrolmentProof { challenge: Hash32(challenge), evidence })
+        };
+        Ok(KeyStoreAdapter { cb, faults, address: Address(address), signing: PublicKeyBytes(signing), encryption: PublicKeyBytes(encryption), attestation, proof })
     }
 }
 
@@ -177,6 +192,9 @@ impl KeyStore for KeyStoreAdapter {
     }
     fn attestation(&self) -> Attestation {
         self.attestation
+    }
+    fn enrolment_proof(&self) -> Option<EnrolmentProof> {
+        self.proof.clone()
     }
     fn sign(&self, domain: &str, ssz: &[u8]) -> SignatureBytes {
         match guarded(|| self.cb.sign(domain.to_string(), ssz.to_vec())).and_then(|v| exact::<64>("signature", v)) {
@@ -438,4 +456,17 @@ pub fn verify_signature(public_key: Vec<u8>, domain: String, ssz: Vec<u8>, signa
 pub fn address_from_signing_key(public_key: Vec<u8>) -> Result<Vec<u8>, FfiError> {
     let pk = exact::<33>("public_key", public_key).map_err(input)?;
     Ok(bitmesh_contracts::address_from_key(&PublicKeyBytes(pk)).0.to_vec())
+}
+
+/// The `EnrolRequest.evidence` bytes for attestation 1 or 2: the SSZ `AttestationEvidence` of the two DER chains
+/// (signing key, encryption key; leaf first). At most 8 certificates per chain, each at most 4096 bytes.
+#[uniffi::export]
+pub fn attestation_evidence(sign_chain: Vec<Vec<u8>>, enc_chain: Vec<Vec<u8>>) -> Result<Vec<u8>, FfiError> {
+    bitmesh_contracts::encode_attestation_evidence(sign_chain, enc_chain).map_err(input)
+}
+
+/// The 32-byte enrolment challenge from central, for hardware keys that must be made with it (phase 9). Blocking.
+#[uniffi::export]
+pub fn fetch_enrol_challenge(central_url: String) -> Result<Vec<u8>, FfiError> {
+    Ok(platform::fetch_enrol_challenge(&central_url)?.to_vec())
 }

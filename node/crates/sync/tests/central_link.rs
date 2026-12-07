@@ -29,6 +29,7 @@ struct StubState {
     health_ok: AtomicBool,
     refuse_enrol: AtomicBool,
     challenges: AtomicU64,
+    last_enrol: std::sync::Mutex<Option<EnrolRequest>>,
     kill: tokio::sync::Notify,
 }
 
@@ -52,6 +53,7 @@ impl Stub {
                 health_ok: AtomicBool::new(true),
                 refuse_enrol: AtomicBool::new(false),
                 challenges: AtomicU64::new(0),
+                last_enrol: std::sync::Mutex::new(None),
                 kill: tokio::sync::Notify::new(),
             })
         });
@@ -116,6 +118,7 @@ async fn serve(mut socket: WebSocket, s: Arc<StubState>) {
             Ok(env) => match env.msg_type().unwrap() {
                 MsgType::EnrolRequest if !s.refuse_enrol.load(Ordering::SeqCst) => {
                     let req = EnrolRequest::from_ssz_bytes(env.payload.as_slice()).unwrap();
+                    *s.last_enrol.lock().unwrap() = Some(req.clone());
                     reply(&s, MsgType::EnrolResponse, enrol_response(&s, &req).as_ssz_bytes())
                 }
                 MsgType::EnrolRequest => reply(&s, MsgType::ErrorMsg, ErrorMsg { code: 3, detail: ByteList::new(b"not_built".to_vec()).unwrap() }.as_ssz_bytes()),
@@ -287,4 +290,50 @@ async fn challenge_source_returns_a_fresh_challenge_each_time() {
     let a = link.challenge().await.unwrap();
     let b = link.challenge().await.unwrap();
     assert_ne!(a, b);
+}
+
+/// A key store whose keys were made for one enrolment: it carries the challenge they were bound to and the evidence.
+struct Bound {
+    inner: Arc<SoftwareKeyStore>,
+    proof: bitmesh_auth::keys::EnrolmentProof,
+}
+
+impl KeyStore for Bound {
+    fn address(&self) -> bitmesh_contracts::Address {
+        self.inner.address()
+    }
+    fn signing_key(&self) -> bitmesh_contracts::PublicKeyBytes {
+        self.inner.signing_key()
+    }
+    fn encryption_key(&self) -> bitmesh_contracts::PublicKeyBytes {
+        self.inner.encryption_key()
+    }
+    fn attestation(&self) -> Attestation {
+        Attestation::Strongbox
+    }
+    fn sign(&self, domain: &str, ssz: &[u8]) -> bitmesh_contracts::SignatureBytes {
+        self.inner.sign(domain, ssz)
+    }
+    fn agree(&self, peer: &bitmesh_contracts::PublicKeyBytes) -> [u8; 32] {
+        self.inner.agree(peer)
+    }
+    fn enrolment_proof(&self) -> Option<bitmesh_auth::keys::EnrolmentProof> {
+        Some(self.proof.clone())
+    }
+}
+
+#[tokio::test]
+async fn enrol_uses_the_challenge_and_evidence_the_keys_were_made_for() {
+    let stub = Stub::start().await;
+    let inner = node_keys(11);
+    let ks = Arc::new(Bound { inner, proof: bitmesh_auth::keys::EnrolmentProof { challenge: Hash32([0x5a; 32]), evidence: vec![9, 8, 7] } });
+    let link = WsCentralLink::new(&stub.url(), ks.clone());
+    let clock = ManualClock::new(NOW);
+    // the stub accepts any request: what matters is what was sent
+    enrol(&link, ks.as_ref(), &clock, Attestation::Simulated, vec![], &stub.anchor()).await.unwrap();
+    let sent = stub.state.last_enrol.lock().unwrap().clone().unwrap();
+    assert_eq!(sent.challenge, Hash32([0x5a; 32]), "the challenge the keys were bound to, not a new one");
+    assert_eq!(stub.state.challenges.load(Ordering::SeqCst), 0, "no second challenge is fetched");
+    assert_eq!(sent.attestation, Attestation::Strongbox.code(), "the level comes from the key store");
+    assert_eq!(sent.evidence.as_slice(), &[9, 8, 7]);
 }

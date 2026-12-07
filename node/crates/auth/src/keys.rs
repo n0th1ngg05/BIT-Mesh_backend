@@ -1,6 +1,14 @@
 //! The key store interface (master blueprint 11.1). Production implementations live in the Android layer
 //! (phase 8); the software stand-in in `standins` is for testbench only.
-use bitmesh_contracts::{Address, Attestation, PublicKeyBytes, SignatureBytes};
+use bitmesh_contracts::{Address, Attestation, Hash32, PublicKeyBytes, SignatureBytes};
+
+/// What a hardware key store carries when its keys were made for one enrolment (phase 9, decision 0007): the central
+/// challenge they were bound to and the SSZ `AttestationEvidence`. Enrolment sends these instead of fetching a new challenge.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnrolmentProof {
+    pub challenge: Hash32,
+    pub evidence: Vec<u8>,
+}
 
 pub trait KeyStore: Send + Sync {
     fn address(&self) -> Address;
@@ -13,4 +21,8 @@ pub trait KeyStore: Send + Sync {
     fn sign(&self, domain: &str, ssz: &[u8]) -> SignatureBytes;
     /// ECDH with the encryption key; returns the 32-byte shared x-coordinate (callers run HKDF).
     fn agree(&self, peer: &PublicKeyBytes) -> [u8; 32];
+    /// Present only for keys made for an enrolment with attestation 1 or 2; the stand-ins have none.
+    fn enrolment_proof(&self) -> Option<EnrolmentProof> {
+        None
+    }
 }

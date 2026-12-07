@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use bitmesh_app::config::{load_config, load_config_from_contents, ConfigError};
 use bitmesh_app::mode::Mode;
-use bitmesh_app::platform::{battery_fn, recent_txs_in, start_node, BatteryInfo, NodeConfigInput, PlatformDeps, PlatformError};
+use bitmesh_app::platform::{battery_fn, fetch_enrol_challenge, recent_txs_in, start_node, BatteryInfo, NodeConfigInput, PlatformDeps, PlatformError};
 use bitmesh_audit::NullSink;
 use bitmesh_auth::standins::SoftwareKeyStore;
 use bitmesh_contracts::samples::signed_tx;
@@ -161,4 +161,37 @@ fn recent_transactions_come_from_the_nodes_database_newest_first() {
     let rows = recent_txs_in(d.path()).unwrap();
     assert_eq!(rows.len(), 3);
     assert!(rows.windows(2).all(|w| w[0].created_ms >= w[1].created_ms));
+}
+
+
+/// Serves one canned HTTP answer per connection on a free port; returns the base URL.
+fn canned_server(status: &'static str, body: String) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for conn in listener.incoming() {
+            let mut c = conn.unwrap();
+            let mut buf = [0u8; 2048];
+            let _ = c.read(&mut buf);
+            let _ = write!(c, "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+        }
+    });
+    url
+}
+
+#[test]
+fn fetch_enrol_challenge_reads_the_32_byte_challenge() {
+    let hex = "ab".repeat(32);
+    let url = canned_server("200 OK", format!(r#"{{"challenge":"0x{hex}","expires_ms":5}}"#));
+    assert_eq!(fetch_enrol_challenge(&url).unwrap(), [0xab; 32]);
+}
+
+#[test]
+fn fetch_enrol_challenge_refuses_a_bad_answer() {
+    let short = canned_server("200 OK", r#"{"challenge":"0xabcd"}"#.into());
+    assert!(matches!(fetch_enrol_challenge(&short), Err(PlatformError::Network(m)) if m.contains("32 bytes")));
+    let down = canned_server("503 Service Unavailable", "{}".into());
+    assert!(matches!(fetch_enrol_challenge(&down), Err(PlatformError::Network(_))));
+    assert!(matches!(fetch_enrol_challenge("not a url"), Err(PlatformError::Input(_))));
 }
