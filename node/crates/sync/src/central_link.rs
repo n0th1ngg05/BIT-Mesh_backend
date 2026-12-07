@@ -194,6 +194,8 @@ pub async fn enrol<L: CentralLink + ChallengeSource + ?Sized>(
     let reply = link.call(seal_envelope(ks, MsgType::EnrolRequest, now, request.as_ssz_bytes())).await?;
     let payload = expect_payload(&reply, MsgType::EnrolResponse)?;
     let resp = EnrolResponse::from_ssz_bytes(&payload).map_err(|e| NetError::BadFrame(format!("{e:?}")))?;
+    // the certificates are checked at the time the reply arrived: central stamped them a moment after `now` above [OPEN-061]
+    let now = clock.now_ms();
 
     verify_issuer(anchor, &resp.issuer_cert, now).map_err(cert_error)?;
     let dev = &resp.device_cert;
@@ -219,6 +221,7 @@ pub async fn refresh_balance<L: CentralLink + ?Sized>(
     let reply = link.call(seal_envelope(ks, MsgType::BalanceCertRequest, now, request.as_ssz_bytes())).await?;
     let payload = expect_payload(&reply, MsgType::BalanceCertResponse)?;
     let resp = BalanceCertResponse::from_ssz_bytes(&payload).map_err(|e| NetError::BadFrame(format!("{e:?}")))?;
+    let now = clock.now_ms(); // [OPEN-061] see `enrol`
     verify_issuer(anchor, &resp.issuer_cert, now).map_err(cert_error)?;
     verify_balance(anchor, &resp.issuer_cert, &resp.balance_cert, device).map_err(cert_error)?;
     Ok(resp)

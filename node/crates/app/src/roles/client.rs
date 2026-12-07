@@ -90,9 +90,12 @@ impl Node {
                     let _ = net.request(&v, env).await;
                 });
             }
-            let sent = net.send(&primary, primary_tx).await.is_ok() && net.send(&primary, consensus).await.is_ok();
-            if !sent {
-                let _ = reply.send(TxOutcome::refused(id, 0, "the primary could not be reached"));
+            let sent = match net.send(&primary, primary_tx).await {
+                Ok(()) => net.send(&primary, consensus).await,
+                Err(e) => Err(e),
+            };
+            if let Err(e) = sent {
+                let _ = reply.send(TxOutcome::refused(id, 0, &format!("the primary could not be reached: {e}")));
                 return;
             }
             let out = match tokio::time::timeout(wait, orx).await {

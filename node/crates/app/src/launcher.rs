@@ -245,11 +245,36 @@ pub async fn launch(env: &LauncherEnv, shutdown: CancellationToken) -> Result<La
         for (j, (_, address, port)) in infos.iter().enumerate() {
             if i != j {
                 let addr: bitmesh_network::Multiaddr = format!("/ip4/127.0.0.1/tcp/{port}").parse().expect("multiaddr");
-                net.register_peer(*address, raw[j].local_peer_id(), vec![addr]);
+                net.register_peer(*address, raw[j].local_peer_id(), vec![addr.clone()]);
+                if j > i {
+                    net.dial(addr); // gossip travels over open connections: connect every pair now
+                }
             }
         }
         for (j, (_, address, _)) in infos.iter().enumerate() {
             nets[i].register_node(*address, j);
+        }
+    }
+    // Gossip from an unknown sender is dropped (master 6.1) and only reports and hellos carry certificates, so every pair
+    // runs the secure-channel handshake now; the keys it teaches are what admits loss reports and ballots later [OPEN-061].
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let mut last = None;
+            for _ in 0..20 {
+                match raw[i].establish(&infos[j].1).await {
+                    Ok(()) => {
+                        last = None;
+                        break;
+                    }
+                    Err(e) => {
+                        last = Some(e);
+                        tokio::time::sleep(Duration::from_millis(250)).await;
+                    }
+                }
+            }
+            if let Some(e) = last {
+                return Err(LauncherError::Start(format!("secure channel between node {i} and node {j}: {e}")));
+            }
         }
     }
     for (i, (ks, store, central, challenge)) in keysets.into_iter().enumerate() {

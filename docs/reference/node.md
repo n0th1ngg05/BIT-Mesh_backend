@@ -151,3 +151,17 @@ One actor task per node owns all state (`Node` in `runtime.rs`); handlers never 
 What the integration tests show (`cargo test -p bitmesh-app --test pool_flow`, 10 tests, ten nodes on the in-memory network with the condition layer, serialised by a gate in `tests/support`): a pool forms after a central outage; a transaction is approved by the validators and applied by sender, receiver and primary; replay returns the old decision once; a second transaction while one is pending is rejected with reason 5; insufficient balance is rejected with reason 6 and moves nothing; a node cut off from everybody gets no decision; a pool-locked node refuses central transactions (reason 10); a failed validator is replaced; a failed primary is replaced by a backup and the next decision gets the next sequence number; a restarted node resumes its pool with its ledger copy. In the testbench the validator count is the percent rule alone (3 for ten nodes); production keeps the minimum of 4.
 
 Test timing: the workspace profile optimises dependencies (`[profile.dev.package."*"] opt-level = 2` in `backend/Cargo.toml`) because unoptimised signature checks made ten-node tests miss their deadlines.
+
+## Launcher and control API (`bitmesh-app`, phase 4 task 10) [OPEN-061, OPEN-062]
+
+`bitmesh-node` reads the environment table of master 9.3 (`launcher.rs`). In testbench mode (`BITMESH_MODE=testbench`, `BITMESH_SIM_NODES=n`) it
+enrols `n` nodes with the central server, credits each through `POST /admin/credit`, puts every node behind the condition layer (`ConditionedNetwork`,
+`ConditionedCentral`), introduces every pair of nodes to each other, runs the secure-channel handshake for every pair, and then starts the nodes.
+The control API (`control_api.rs`, bound to 127.0.0.1, port `BITMESH_CONTROL_PORT`) serves `/sim/tx`, `/sim/load` (POST and GET), `/sim/attack` and `/sim/nodes`; in production mode every route answers 404.
+The launcher writes `launcher.json` into its own run folder under `BITMESH_RUN_DIR`.
+
+Shown by a test: `cargo test -p bitmesh-app --features e2e --test e2e` (run through `tools/with-postgres.sh`, `BITMESH_PYTHON` set) starts a real central server,
+ten launcher nodes over real libp2p, waits for credited balances, sets `central_reachable["*"] = false` through the conditions, waits for one pool with all nodes POOLED,
+posts a transaction to `/sim/tx` and gets `approved: true, seq: 1`. The sender is a node with no consensus role, because a node cannot send to itself over the real network (OPEN-062).
+`launcher_env.rs` and `control_api.rs` cover the environment table and the routes.
+

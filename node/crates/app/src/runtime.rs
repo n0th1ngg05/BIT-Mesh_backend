@@ -213,6 +213,8 @@ pub(crate) struct Node {
     /// Ballots heard before this node reached ELECTING (gossip is not repeated), and my own, sent again while electing.
     pub ballot_buf: HashMap<Address, (Hash32, Hash32, Envelope)>,
     pub my_ballot: Option<Envelope>,
+    /// My loss report, sent again while PROBING because gossip has no history [OPEN-060].
+    pub my_loss: Option<Envelope>,
     pub last_ballot_pub_ms: u64,
     pub last_member_set: Option<Envelope>,
     pub last_repeat_ms: u64,
@@ -313,6 +315,7 @@ pub async fn start_node(deps: NodeDeps, shutdown: CancellationToken) -> Result<N
         remeasure_pending: false,
         ballot_buf: HashMap::new(),
         my_ballot: None,
+        my_loss: None,
         last_ballot_pub_ms: 0,
         last_member_set: None,
         last_repeat_ms: 0,
@@ -506,6 +509,16 @@ impl Node {
             mode => {
                 self.ballot_buf.clear();
                 self.my_ballot = None;
+                if mode == PoolMode::Probing {
+                    if now.saturating_sub(self.last_repeat_ms) >= self.cfg.repeat_ms {
+                        self.last_repeat_ms = now;
+                        if let Some(l) = self.my_loss.clone() {
+                            let _ = self.net.publish(Topic::Discovery, l);
+                        }
+                    }
+                } else {
+                    self.my_loss = None;
+                }
                 if matches!(mode, PoolMode::Gathering | PoolMode::Freezing) && now.saturating_sub(self.last_repeat_ms) >= self.cfg.repeat_ms {
                     self.last_repeat_ms = now;
                     let _ = self.net.publish(Topic::Discovery, self.make_report());
@@ -603,7 +616,8 @@ impl Node {
         match a {
             Action::PublishLoss { lost_since_ms } => {
                 let env = self.seal(MsgType::LossReport, LossReport { lost_since_ms }.as_ssz_bytes());
-                let _ = self.net.publish(Topic::Discovery, env);
+                let _ = self.net.publish(Topic::Discovery, env.clone());
+                self.my_loss = Some(env);
             }
             Action::PublishReport => {
                 let env = self.make_report();

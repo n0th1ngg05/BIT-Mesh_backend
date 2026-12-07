@@ -32,6 +32,10 @@ bitmesh-audit = { path = "../audit" }
 [dev-dependencies]
 tempfile = "3"
 
+[features]
+# End-to-end test against a real central server and PostgreSQL (see tests/e2e.rs).
+e2e = []
+
 [lib]
 name = "bitmesh_app"
 path = "src/lib.rs"
