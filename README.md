@@ -3,7 +3,7 @@
 A hybrid transaction system using a custom blockchain design: centralised while the central server is
 reachable, with local decentralised pools during disruption. NTCC research-based project.
 
-**Status:** blueprints locked; **phases 1, 2, 3, 4 and 5 of 11 done** (phase 4, the node, is in the [phase 4 build log](docs/build-log/phase-04.md); phase 5, sync and reconciliation, in the [phase 5 build log](docs/build-log/phase-05.md)) (phase 1: workspaces, configuration and mode switch, all messages in Rust and
+**Status:** blueprints locked; **phases 1, 2, 3, 4 and 5 of 11 done** (phase 4, the node, is in the [phase 4 build log](docs/build-log/phase-04.md); phase 5, sync and reconciliation, in the [phase 5 build log](docs/build-log/phase-05.md); phase 6 is in progress: the dashboard service (tasks 1 to 5) is built, see the [phase 6 build log](docs/build-log/phase-06.md); the frontend is not) (phase 1: workspaces, configuration and mode switch, all messages in Rust and
 Python with shared test vectors, dependency check; phase 2: keys, signatures, certificates, proofs, transaction checks, role election,
 tally, ledger and blocks as pure rule crates, with Python verification and phase 2 vectors; see the [phase 1](docs/build-log/phase-01.md)
 and [phase 2](docs/build-log/phase-02.md) build logs; phase 3 added the central server: PostgreSQL records, enrolment, certificates, normal-mode transactions, WebSocket and read/admin API, see its [build log](docs/build-log/phase-03.md)). The central server runs on its own; nodes and the dashboard do not exist yet.
@@ -36,7 +36,7 @@ uv venv --python 3.11 $HOME/bitmesh-venv                              # once
 uv pip install --python $HOME/bitmesh-venv/bin/python -e ".[dev]"     # once
 cargo build --workspace
 cargo test --workspace                       # 279 tests
-tools/with-postgres.sh python -m pytest      # 506 tests; starts a throwaway PostgreSQL (needs pg_ctl on PATH)
+tools/with-postgres.sh python -m pytest      # 596 tests; starts a throwaway PostgreSQL (needs pg_ctl on PATH)
 python tools/check_deps.py                   # crate dependency rules
 cargo run -p bitmesh-contracts --bin gen_vectors   # only after changing a contract; rewrites the shared vectors
 ```

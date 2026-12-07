@@ -16,7 +16,7 @@ from bitmesh_contracts.config import Config, Mode
 
 from dashboard.controls import reviews, testbench
 from dashboard.controls.auth import ApiError, Tokens, require
-from dashboard.monitoring import central_routes, intake, routes
+from dashboard.monitoring import central_routes, intake, live, routes
 
 log = logging.getLogger("bitmesh.dashboard")
 PORT = 8200
@@ -57,6 +57,7 @@ def create_app(config: Config, mode: Mode, central_client, state, run_store, tok
     app.include_router(intake.router)
     app.include_router(routes.router)
     app.include_router(central_routes.router)
+    app.include_router(live.router)
     app.include_router(reviews.router)
     if mode is Mode.TESTBENCH:
         app.include_router(testbench.router)
@@ -69,9 +70,46 @@ def create_app(config: Config, mode: Mode, central_client, state, run_store, tok
     return app
 
 
+def build_from_env(env) -> FastAPI:
+    """Reads the environment of master 9.3 and builds the service: tokens, central, run directory, configuration and mode.
+    Stops with `SystemExit` when something required is missing or wrong."""
+    from pathlib import Path
+
+    from bitmesh_contracts.config import ConfigError, load_config, read_mode
+    from dashboard.controls.runs import RunStore
+    from dashboard.monitoring.central_client import CentralClient
+    from dashboard.monitoring.state import LiveState
+
+    def required(name: str) -> str:
+        if not env.get(name):
+            raise SystemExit(f"bitmesh-dashboard: {name} is required")
+        return env[name]
+
+    try:
+        mode = read_mode(env)
+        backend = Path(__file__).resolve().parents[1]
+        overrides = Path(env["BITMESH_OVERRIDES"]) if env.get("BITMESH_OVERRIDES") else None
+        config = load_config(Path(env.get("BITMESH_CONFIG_DIR", backend / "config")), mode, overrides)
+    except ConfigError as exc:
+        raise SystemExit(f"bitmesh-dashboard: {exc}")
+    try:
+        tokens = Tokens(viewer=required("BITMESH_VIEWER_TOKEN"), operator=required("BITMESH_OPERATOR_TOKEN"), node=required("BITMESH_NODE_TOKEN"))
+    except ValueError as exc:
+        raise SystemExit(f"bitmesh-dashboard: {exc}")
+    central = CentralClient(env.get("BITMESH_CENTRAL_URL", "http://127.0.0.1:8100"), required("BITMESH_CENTRAL_ADMIN_TOKEN"))
+    runs = RunStore(Path(env.get("BITMESH_RUN_DIR", backend / "runs")), config, mode)
+    control = testbench.ControlClient(env.get("BITMESH_CONTROL_URL", "http://127.0.0.1:8300")) if mode is Mode.TESTBENCH else None
+    return create_app(config, mode, central, LiveState(), runs, tokens=tokens, control_client=control)
+
+
 def main() -> None:
-    """`bitmesh-dashboard`: not wired to the live pieces yet (tasks 2 to 5)."""
-    raise SystemExit("bitmesh-dashboard: the service is not complete until phase 6 task 5")
+    """`bitmesh-dashboard`: read the environment and serve on port 8200."""
+    import uvicorn
+
+    logging.basicConfig(level=logging.INFO)
+    app = build_from_env(os.environ)
+    log.info("dashboard service starting in %s mode on port %d", app.state.mode.value, PORT)
+    uvicorn.run(app, host="0.0.0.0", port=PORT)
 
 
 if __name__ == "__main__":
