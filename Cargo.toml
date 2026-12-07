@@ -13,6 +13,7 @@ members = [
     "node/crates/sync",
     "node/crates/audit",
     "node/crates/app",
+    "node/crates/ffi",
 ]
 
 [workspace.package]

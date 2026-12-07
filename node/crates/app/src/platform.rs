@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use bitmesh_audit::TelemetrySink;
+pub use bitmesh_audit::{EventBody, NodeMode, RoleName, TelemetryEvent, TelemetrySink};
 use bitmesh_auth::certs::TrustAnchor;
 use bitmesh_auth::KeyStore;
 use bitmesh_contracts::{Address, CentralLink, Clock, PublicKeyBytes, SystemClock};
 use bitmesh_network::{Libp2pNetwork, NetConfig};
-use bitmesh_storage::{MyTx, NodeStore, SqliteStore};
+pub use bitmesh_storage::{MyTx, TxDirection};
+use bitmesh_storage::{NodeStore, SqliteStore};
 use bitmesh_sync::{ChallengeSource, WsCentralLink};
 use tokio_util::sync::CancellationToken;
 

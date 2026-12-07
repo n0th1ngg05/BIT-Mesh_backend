@@ -322,9 +322,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Business rules
 - **May depend on:** app, auth, contracts
 - **Decisions:** Master blueprint 4 (decision 0002)
-- **Open items:** 023
+- **Open items:** 023, 103
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 8 task 2 done: UniFFI crate (`KeyStoreAdapter`, `BatteryAdapter`, `TelemetryAdapter`, `BitmeshNode`, records, `FfiError`), 9 Rust tests with fake callbacks; Kotlin bindings not generated yet (task 3); not run on a JVM
 
 ## `backend/node/android`
 - **Purpose:** Android library module (phase 8, 11)
