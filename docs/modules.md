@@ -284,7 +284,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040, 038
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** built (phase 6 task 8), component tests pass; not yet checked against a running service
 
 ## `backend/contracts/rust and contracts/python`
 - **Purpose:** Rust crate and Python package implementing the contracts
@@ -354,4 +354,4 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Master blueprint 11.4 (decision 0002)
 - **Open items:** 036, 080, 081, 083, 084
 - **Consult:** Unassigned
-- **Status:** shell built (phase 6 task 6): API client, token screen, live store, layout, mode banner, routing; tests pass. Sections are placeholders until task 7/8
+- **Status:** built (phase 6 task 6): API client, token screen, live store, layout, mode banner, routing, REST hook, live status; tests pass

@@ -2,7 +2,7 @@
 
 The BIT-Mesh monitoring and research-simulation dashboard, in `app/frontend`. It is **not** the user-facing mobile app.
 Stack: Node.js 20+, Vite, React, TypeScript, Vitest [P-36; OPEN-036 still open]. Extra dev tooling: OPEN-080.
-Status by task: **task 6 (shell) and task 7 (monitoring sections) built and tested**; task 8 (simulation) not started.
+Status by task: **tasks 6 (shell), 7 (monitoring sections) and 8 (simulation) built and tested by component tests**; not yet run together with a live testbench (central, launcher, dashboard).
 
 ## What the shell does (task 6)
 | File | Purpose |
@@ -14,7 +14,7 @@ Status by task: **task 6 (shell) and task 7 (monitoring sections) built and test
 | `shared/ModeBanner.tsx` | `PRODUCTION` or `TESTBENCH — simulated`, shown on every page. |
 | `shared/App.tsx` | Token screen first; after a token is entered it calls `GET /api/status`; on success shows the layout and opens the live connection; on 401/403 it says the token was rejected and keeps nothing; on a network failure it says the dashboard service cannot be reached. Hash routing (`#/pools-nodes`, …, no router library). In production `#/simulation` shows "not available in production". |
 | `shared/format.ts`, `Parts.tsx`, `rest.ts`, `status.ts`, `LiveStatus.tsx` | Short ids and UTC times; small shared pieces; `useRest(path)` (load once and on `reload()`, no polling, OPEN-085); `ModeContext` (the service's mode, given to sections by `App`); live state bar with a manual Reconnect button (OPEN-084). |
-| `simulation/` | Placeholder until task 8. |
+| `simulation/` | Testbench controls (task 8, below). |
 
 The frontend talks only to the dashboard service (port 8200). In development the Vite server (port 5173) proxies `/api`, including the WebSocket, to `BITMESH_DASHBOARD_URL` (default `http://127.0.0.1:8200`).
 
@@ -31,13 +31,27 @@ Shapes come from `docs/reference/dashboard.md` (OPEN-082 and OPEN-083 answered p
 
 Fixtures in `shared/fixtures.ts` are written by hand to the documented shapes; they were **not** captured from a running service.
 
+## Simulation section (task 8)
+Six named forms in `simulation/`, each sending to the dashboard service only (never to the launcher or central). They work only in testbench: when the service reports production every control is disabled and the page says "Simulation controls are disabled because the service reports production"; nothing is requested. If a testbench route still answers 403 `not_testbench`, the form shows "The service says this is not a testbench". Calls can take up to 30 s: the button is disabled and "Working…" is shown. The service's own refusals (422 reason, 503 "launcher unreachable", 409 for runs) are shown as received. Field types: OPEN-089.
+
+| Form (file) | Route | Sends |
+|---|---|---|
+| Conditions (`ConditionsForm.tsx`) | `GET`, then `PUT /api/testbench/conditions` | The whole master 11.5 document: `central_reachable {"*": bool, "<index>": bool}`, `delay_ms`, `jitter_ms`, `loss_pct`, `partitions [[index]]` (typed as `0,1,2; 3,4`), `battery {"<index>": pct}` (typed as `2=15, 3=40`), `offline_nodes [index]`. The fields start from the stored conditions and the form is disabled until they are loaded. Text that is not a whole number is refused in the form and nothing is sent; ranges are left to the service (422). |
+| Single transaction (`TxForm.tsx`) | `POST /api/testbench/transactions` | `{from, to, amount}` |
+| Load (`LoadForm.tsx`) | `POST /api/testbench/load` | `{tps, seconds}` |
+| Attack (`AttackForm.tsx`) | `POST /api/testbench/attack` | `{kind: replay or tamper_h2 or forge_h3 or wrong_epoch, from, to}` |
+| Credit (`CreditForm.tsx`) | `POST /api/testbench/credit` | `{address, amount}` |
+| Recorded run (`RunControls.tsx`) | `POST /api/testbench/runs`, `GET /api/testbench/runs/{id}` | `{action: "start", label?}` (label left out when empty) or `{action: "stop"}`; "Refresh run" shows events and condition changes recorded. |
+
+Overrides set here appear under System status as "(override)" lines.
+
 ## Run and test (from `app/frontend`)
 ```bash
 npm install
-npm test          # Vitest: 52 tests in 11 files (task 6 and 7)
+npm test          # Vitest: 72 tests in 14 files (tasks 6, 7 and 8)
 npm run typecheck # tsc --noEmit
 npm run build     # typecheck, then Vite production build into dist/
 npm run dev       # dev server on http://localhost:5173 (needs the dashboard service on 8200 to log in)
 ```
 Tests (task 6): API adds the token and handles errors (6); mode banner (2); layout and Simulation hidden in production (3); app login flow including rejected token, unreachable service, production Simulation block (5); live store including no re-render of other sections (5).
-Tests added in task 7: pools-nodes 5, elections-voting 4, transactions-sync 4, security-audit 7, system-status 7, live status 3, app 1. Verified in the build environment (Linux VM): `npm test` 52/52, `npm run typecheck` clean, `npm run build` succeeds. **Not yet checked:** a real browser session against the running dashboard service, and the fixtures against the real service's output.
+Tests added in task 8: conditions form 6, other forms 12, section 2. Tests added in task 7: pools-nodes 5, elections-voting 4, transactions-sync 4, security-audit 7, system-status 7, live status 3, app 1. Verified in the build environment (Linux VM): `npm test` 72/72, `npm run typecheck` clean, `npm run build` succeeds. `npm run dev` starts, serves the page on port 5173 and proxies `/api` (answers 502 when no service runs). **Not yet checked:** a real browser session against the running dashboard service, and the fixtures against the real service's output.
