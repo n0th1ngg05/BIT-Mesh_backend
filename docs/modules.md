@@ -352,6 +352,6 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Section-specific screens
 - **May depend on:** Dashboard service only
 - **Decisions:** Master blueprint 11.4 (decision 0002)
-- **Open items:** 036
+- **Open items:** 036, 080, 081, 083, 084
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** shell built (phase 6 task 6): API client, token screen, live store, layout, mode banner, routing; tests pass. Sections are placeholders until task 7/8
