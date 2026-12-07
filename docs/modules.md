@@ -50,9 +50,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Transaction or voting rules
 - **May depend on:** Contracts
 - **Decisions:** 3
-- **Open items:** 016, 030, 035
+- **Open items:** 016, 030, 035, 054
 - **Consult:** Farhan
-- **Status:** not started
+- **Status:** libp2p transport done and tested (phase 4 task 3: TCP, optional QUIC/mDNS, request-response, gossip, admission); secure channel and condition layer not started
 
 ## `backend/node/crates/whiteboard`
 - **Purpose:** Directory and whiteboard records

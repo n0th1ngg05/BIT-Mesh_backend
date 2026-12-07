@@ -96,3 +96,12 @@ Shared interfaces now live in `bitmesh-contracts` (`link.rs`): `Clock` (with `Sy
 - Deviations from the plan's signatures: `enrol` and `refresh_balance` take the clock and the trust anchor (so they can verify what central returns), and `enrol` takes a `ChallengeSource` as well as a `CentralLink` because the challenge comes over HTTP, not WebSocket. Only `http://` and `ws://` work now: TLS is not compiled in (OPEN-053).
 
 Tests: `cargo test -p bitmesh-sync` (11 tests against an in-process stub of the central server: health ok, not-ok, timeout, unreachable; call round trip and connection reuse; reconnect after a restart; enrolment with a good root, a wrong root and a refusal; balance refresh; fresh challenges). Interoperation with the real Python central server is checked in task 10.
+
+## Network transport (`bitmesh-network`, phase 4 task 3)
+`Libp2pNetwork::start(NetConfig, keystore)` returns the network and a receiver of `NetEvent`s (`subscribe()` gives more receivers). It listens on TCP (Noise + Yamux) and, when `enable_quic`, on QUIC; mDNS is optional (`enable_mdns`); identify reports peer addresses. Request-response uses `/bitmesh/rr/1` (4-byte length prefix; a response is a counted list of frames). Gossip uses topics `bitmesh/discovery` and `bitmesh/<pool_id_hex>/control`; `TopicControl::join_topic/leave_topic` (OPEN-054) subscribe a node, and only subscribers get events.
+
+Admission (`PeerKeys`): every received envelope is dropped before any `NetEvent` unless its timestamp is within `max_offset_ms` of the node clock and its signature verifies against a key learned from a verified certificate chain (`learn_peer`) or, for `CapabilityReport` and `SessionHello`, from the certificates inside the message. An inbound request that fails admission is answered with an `ErrorMsg`; `send` turns that into `NetError::Refused`. `stats()` counts bytes and dropped envelopes. `session_mac_key` returns `None` until the secure channel (task 4).
+
+Caller duties: `register_peer(address, peer_id, addrs)` records where an address can be reached but does not dial; `dial(addr)` opens a connection. Gossip needs live connections.
+
+Tests: `cargo test -p bitmesh-network` (4 loopback tests with real sockets: bootstrap discovery; request answered; gossip reaches only joined nodes; unknown sender, forged signature and stale timestamp are refused and never reach the application). Not tested: QUIC listening, mDNS, large frames, many peers.

@@ -7,3 +7,14 @@ publish.workspace = true
 [dependencies]
 bitmesh-contracts = { path = "../../../contracts/rust" }
 bitmesh-auth = { path = "../auth" }
+async-trait = "0.1"
+libp2p = { version = "0.56", features = ["tokio", "tcp", "quic", "noise", "yamux", "mdns", "identify", "gossipsub", "request-response", "macros", "ed25519"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net"] }
+futures = "0.3"
+ethereum_ssz = "0.10.4"
+thiserror = "2.0.21"
+tracing = "0.1"
+rand = "0.10.4"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net"] }
