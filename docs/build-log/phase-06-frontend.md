@@ -7,28 +7,34 @@ Status: **built and component-tested; the live check of the phase (outage, pool 
 - Task 6, shell: `frontend/shared/` (API client, token screen, live store, layout, mode banner, routing by `#/section`), Vite, React, TypeScript, Vitest.
 - Task 7, monitoring sections: Pools & nodes, Elections & voting, Transactions & sync, Security & audit, System status, built from `docs/reference/dashboard.md`.
 - Task 8, simulation: conditions, single transaction, load, attack, credit, recorded run. All disabled in production.
-- Reference: `docs/reference/frontend.md`. Open items OPEN-080 to OPEN-089 (frontend ids).
+- Reference: `docs/reference/frontend.md`. Open items OPEN-080 to OPEN-092 (frontend ids).
 
 ## Commits
-`frontend` repository (local only): e673bde "Bit Mesh Frontend initialization" (Humza, tests first), 7e31ea1 "Re-corrected codes" (Humza, shell code), 6b87397 feat(frontend): shell, 5a10823 feat(frontend): monitoring sections, then feat(frontend): simulation controls.
-`backend` repository, documents only: a83be1e, 18664b0, and the commit with this log.
+`frontend` repository (local only): e673bde "Bit Mesh Frontend initialization" (Humza, tests first), 7e31ea1 "Re-corrected codes" (Humza, shell code), 6b87397 feat(frontend): shell, 5a10823 feat(frontend): monitoring sections, 7eca113 feat(frontend): simulation controls, 0c9885c fix(frontend): elections counts and reason codes, tests from real service output, then 681f3bc fix(frontend): review fixes - override labelling, stale refresh errors, central last-answer, election keys.
+`backend` repository, documents only: a83be1e, 18664b0, 5f5f0b5, ab9812c, then the commit of the review fixes.
 The task 6 commit messages of the first two commits do not follow the plan's wording; they were made by Humza and were not rewritten.
 
 ## Test results (final run, Linux VM copy of the project)
 | Command (from `app/frontend`) | Result |
 |---|---|
-| `npm test` | 77 passed, 15 files |
+| `npm test` | 84 passed, 15 files |
 | `npm run typecheck` | clean |
 | `npm run build` | succeeds |
 | `npm run dev` | starts; page served on 5173; `/api` proxied (502 with no service running) |
-Per task: shell 21, monitoring +31, simulation +20, real-output check +5.
+Per task: shell 21, monitoring +31, simulation +20, real-output check +5, review fixes +7.
 
 ## How the tests were written
 Test first with the failure seen (missing module or missing behaviour) for: shell (5 files failed to import), monitoring sections (5 files), live status (1), the App live-status test (1), and simulation (3 files). Two corrections were made after seeing a test fail for its own timing (a central-unreachable test read a time before it loaded; a conditions form test read values before they were loaded). The conditions form was then changed to start from the loaded data and stay disabled while loading, after a flaky run showed that typing before the load finished could be overwritten. Tests were run five times in a row after that change: 20 of 20 each time.
 Deviation to disclose: Humza's first commit contains the tests and his second the shell code; the VM test runs were done in a copy at `$HOME/fe-vm` because `npm install` into the OneDrive folder timed out in the Linux VM.
 
+## Independent review
+A fresh reviewer (a separate agent, reading the code and documents and running the tests, changing nothing) found no Critical and seven Important issues; all seven were fixed with a test that failed first (the reload test was checked by removing the reload, which makes it fail):
+1 and 2 System status: configuration-file overrides were never shown and not mentioned (now a stated limit, OPEN-092; the panel is called "Simulated conditions"), and a node made reachable while all others are not was not listed.
+3 System status kept old data without showing that a refresh had failed. 4 Security & audit could say "never" while central's status was still loading or unreadable, and Refresh did not re-read it. 5 Two disagreeing election results for one pool and time shared a React key. 6 The "reloads the queue" test passed without any reload. 7 This build log contradicted itself about the fixtures and left out commits and open items.
+Deferred minors (not fixed, listed for Humza): conditions form accepts an index in both "cannot reach" and "can reach" (the later wins) and repeated battery indexes (last wins); a failed load of the conditions leaves the form enabled with blank fields, so applying it would replace stored partitions/battery/offline nodes; the load form accepts fractional seconds that the service refuses with 422 (its model takes an integer); review cards stay actionable after a 409 or after central goes down until a manual refresh; the token field is `type="password"`, so a browser may offer to save it; an unknown `mode` string shows the testbench banner; "Central reachable" ignores the `error` text the service sends when central's health answers with an error status; `disconnect()` does not notify subscribers (only tests call it); the suspicious-event row key can repeat for the same node, detail and millisecond; the run record is lost when leaving the Simulation page; "failed authentication" has no view of its own (it is `auth_failed` rows in the audit log) and no OPEN note; a refused live handshake and a lost connection both show "Live: closed"; the pool role list is repeated beside every past election of a pool.
+
 ## Choices the builder made (all provisional; see open items)
-- OPEN-080 extra dev tooling; OPEN-081 no role check in the UI; OPEN-084 no automatic reconnect, manual button; OPEN-085 no polling, manual refresh; OPEN-086 overrides by node index, not on node rows; OPEN-087 no scores or ballot agreement; OPEN-088 no settled/flagged counts; OPEN-089 form field types and the extra form files.
+- OPEN-092 configuration-file overrides are not visible in the UI; OPEN-080 extra dev tooling; OPEN-081 no role check in the UI; OPEN-084 no automatic reconnect, manual button; OPEN-085 no polling, manual refresh; OPEN-086 overrides by node index, not on node rows; OPEN-087 no scores or ballot agreement; OPEN-088 no settled/flagged counts; OPEN-089 form field types and the extra form files.
 - OPEN-090 reason codes and OPEN-091 election counts were found by running the real service (the documents did not state the types; the first version of the Elections page crashed on the real data, which a test now covers).
 - OPEN-082 and OPEN-083 are answered provisionally by the service reference; the shapes in the code and in `shared/fixtures.ts` follow `dashboard.md`.
 - No router, state manager, chart library or CSS framework. Routing is the URL hash.

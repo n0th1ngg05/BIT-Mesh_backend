@@ -234,7 +234,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
+- **Status:** built (phase 6 task 7), component tests pass, rendered from documents captured from the running service (sample telemetry only); not yet run with central, launcher and nodes
 
 ## `frontend/elections-voting`
 - **Purpose:** Elections, roles, voting results
@@ -244,7 +244,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
+- **Status:** built (phase 6 task 7), component tests pass, rendered from documents captured from the running service (sample telemetry only); not yet run with central, launcher and nodes
 
 ## `frontend/transactions-sync`
 - **Purpose:** Approvals, rejections, synchronisation
@@ -254,7 +254,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
+- **Status:** built (phase 6 task 7), component tests pass, rendered from documents captured from the running service (sample telemetry only); not yet run with central, launcher and nodes
 
 ## `frontend/security-audit`
 - **Purpose:** Suspicious activity and audit logs
@@ -264,7 +264,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
+- **Status:** built (phase 6 task 7), component tests pass, rendered from documents captured from the running service (sample telemetry only); not yet run with central, launcher and nodes
 
 ## `frontend/system-status`
 - **Purpose:** Central connectivity and system status
@@ -274,7 +274,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040
 - **Consult:** Unassigned
-- **Status:** built (phase 6 task 7), component tests pass; not yet checked against a running service
+- **Status:** built (phase 6 task 7), component tests pass, rendered from documents captured from the running service (sample telemetry only); not yet run with central, launcher and nodes
 
 ## `frontend/simulation`
 - **Purpose:** Test-mode parameter and condition controls
@@ -284,7 +284,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** Project brief (dashboard), rule 3
 - **Open items:** 036, 040, 038
 - **Consult:** Unassigned
-- **Status:** built (phase 6 task 8), component tests pass; not yet checked against a running service
+- **Status:** built (phase 6 task 8), component tests pass; routes and bodies checked against the service's models by review; not yet run with the launcher
 
 ## `backend/contracts/rust and contracts/python`
 - **Purpose:** Rust crate and Python package implementing the contracts
