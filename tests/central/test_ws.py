@@ -81,7 +81,10 @@ def enrol(client, ws, dev: Device) -> EnrolResponse:
 
 def test_health(tmp_path, db):
     client, _, _ = make_client(tmp_path, db)
-    assert client.get("/health").json() == {"ok": True, "time_ms": NOW}
+    body = client.get("/health").json()
+    assert body["ok"] is True and body["time_ms"] == NOW
+    # phase 9: how many attestation roots are pinned and how old the revocation list is (None without a list)
+    assert body["attestation"] == {"roots": 0, "revocation_age_s": None}
 
 
 def test_root_key_is_testbench_only(tmp_path, db):

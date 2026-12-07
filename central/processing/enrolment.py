@@ -20,19 +20,18 @@ from central.records.keys import KeyManager
 from central.records.repo import Records
 
 from . import certificates
-from .errors import CentralError, Malformed, NotBuilt, NotTestbench, Unauthorised
+from .attestation import DEFAULT_ROOTS, AttestationVerifier
+from .errors import CentralError, Malformed, NotTestbench, Unauthorised
 
 CHALLENGE_TTL_MS = 300_000  # 5 minutes, master 11.2
 
 
-def verify_attestation(req: EnrolRequest) -> None:
-    """Hardware attestation evidence check: built in phase 9."""
-    raise NotBuilt("attestation")
-
-
 class EnrolmentService:
-    def __init__(self, keys: KeyManager, records: Records, config: Config, mode: Mode) -> None:
+    def __init__(self, keys: KeyManager, records: Records, config: Config, mode: Mode,
+                 attestation: AttestationVerifier | None = None) -> None:
         self._keys, self._records, self._config, self._mode = keys, records, config, mode
+        # hardware attestation (phase 9): by default the roots pinned in `attestation_roots/` and no revocation list
+        self.attestation = attestation if attestation is not None else AttestationVerifier.from_files(DEFAULT_ROOTS, None)
         self._challenges: dict[bytes, int] = {}  # challenge -> expires_ms
         self._lock = threading.Lock()
 
@@ -66,7 +65,8 @@ class EnrolmentService:
             if self._mode is not Mode.TESTBENCH:
                 raise NotTestbench("simulated attestation is accepted only in testbench mode")
         else:
-            verify_attestation(req)
+            # production and testbench alike verify real evidence; the level recorded is the one the chains prove
+            attestation = self.attestation.verify(req, bytes(req.challenge), now_ms).level
         address = bytes(address_from_key(PublicKeyBytes(signing)))
         known = self._records.get_device(conn, address)
         if known is not None and known.revoked:

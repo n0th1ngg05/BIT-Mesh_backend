@@ -35,7 +35,7 @@ class StubCentral:
             raise httpx.ConnectError("refused", request=request)
         path = request.url.path
         if path == "/health":
-            return httpx.Response(200, json={"ok": True, "time_ms": 1_800_000_000_000})
+            return httpx.Response(200, json={"ok": True, "time_ms": 1_800_000_000_000, "attestation": {"roots": 2, "revocation_age_s": 3600}})
         if request.headers.get("authorization") != f"Bearer {ADMIN}":
             return httpx.Response(401, json={"detail": "missing or wrong bearer token"})
         if path == "/api/audit":
@@ -80,6 +80,7 @@ def test_status_records_the_last_success_and_reachability():
     assert central.reachable() is None
     NOW[0] = 2_000
     assert central.status()["reachable"] is True
+    assert central.status()["attestation"] == {"roots": 2, "revocation_age_s": 3600}
     assert central.reachable() is True and central.status()["last_success_ms"] == 2_000
     stub.down = True
     NOW[0] = 3_000

@@ -71,10 +71,11 @@ class CentralClient:
         checked = self._clock()
         try:
             body = self._request("GET", "/health")
-            error, central_time = None, body.get("time_ms")
+            error, central_time, attestation = None, body.get("time_ms"), body.get("attestation")
         except (CentralUnavailable, CentralError) as exc:
-            error, central_time = str(exc), None
-        return {"reachable": self._reachable, "last_success_ms": self._last_success_ms, "checked_ms": checked, "central_time_ms": central_time, "error": error}
+            error, central_time, attestation = str(exc), None, None
+        return {"reachable": self._reachable, "last_success_ms": self._last_success_ms, "checked_ms": checked, "central_time_ms": central_time, "error": error,
+                "attestation": attestation}
 
     def audit(self, limit: int | None = None, before: int | None = None) -> list[dict]:
         return self._request("GET", "/api/audit", params=_page(limit, before))

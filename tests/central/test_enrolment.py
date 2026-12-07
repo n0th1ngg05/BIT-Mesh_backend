@@ -11,7 +11,8 @@ from bitmesh_contracts.config import Mode, load_config
 from bitmesh_contracts.messages import EnrolRequest
 from bitmesh_contracts.types import from_json
 from central.processing.enrolment import CHALLENGE_TTL_MS, EnrolmentService
-from central.processing.errors import CentralError, NotBuilt
+from central.processing.attestation import AttestationVerifier
+from central.processing.errors import CentralError
 from central.records.keys import KeyManager
 from central.records.repo import Records
 
@@ -36,7 +37,7 @@ class Device:
 
 @pytest.fixture
 def service(tmp_path, db):
-    def make(mode=Mode.TESTBENCH):
+    def make(mode=Mode.TESTBENCH, verifier=None):
         config = load_config(CONFIG_DIR, mode, None)
         root = tmp_path / "keys"
         if mode is Mode.PRODUCTION and not (root / "root.pem").exists():
@@ -45,7 +46,7 @@ def service(tmp_path, db):
             (root / "root.pem").write_bytes(key.private_bytes(
                 serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
         km = KeyManager(tmp_path, Records(), mode, config, db)
-        return EnrolmentService(km, Records(), config, mode), km
+        return EnrolmentService(km, Records(), config, mode, attestation=verifier), km
     return make
 
 
@@ -114,17 +115,71 @@ def test_production_refuses_a_simulated_attestation(service, db):
         assert Records().list_audit(conn, 5) == []
 
 
+def _hardware_request(chain_root, challenge, level):
+    """A request with real-looking evidence: two synthetic chains for fresh device keys (phase 9)."""
+    import attestation_chains as ac
+    from bitmesh_contracts.messages import AttestationEvidence
+    from bitmesh_contracts.types import ByteList, List
+
+    sign = ac.make_chain(chain_root, challenge, attestation_level=level, tee=ac.authorization_list(purposes=(ac.PURPOSE_SIGN,)))
+    enc = ac.make_chain(chain_root, challenge, attestation_level=level, tee=ac.authorization_list(purposes=(ac.PURPOSE_AGREE,)))
+    ev = AttestationEvidence(sign_chain=List[ByteList[4096], 8](*[ByteList[4096](d) for d in sign.der]),
+                             enc_chain=List[ByteList[4096], 8](*[ByteList[4096](d) for d in enc.der]))
+    return from_json(EnrolRequest, {
+        "challenge": "0x" + challenge.hex(), "signing_key": "0x" + ac.compressed(sign.leaf_key.public_key()).hex(),
+        "encryption_key": "0x" + ac.compressed(enc.leaf_key.public_key()).hex(), "attestation": level,
+        "evidence": "0x" + ev.encode_bytes().hex()})
+
+
 @pytest.mark.parametrize("mode", [Mode.TESTBENCH, Mode.PRODUCTION])
+@pytest.mark.parametrize("level", [1, 2])
+def test_hardware_attestation_with_valid_evidence_enrols_and_records_the_verified_level(service, db, mode, level):
+    import time
+
+    import attestation_chains as ac
+    from cryptography.hazmat.primitives.serialization import Encoding
+
+    root = ac.make_root()
+    verifier = AttestationVerifier([root[1].public_bytes(Encoding.DER)], set())
+    svc, _ = service(mode, verifier)
+    now = int(time.time() * 1000)
+    challenge, _ = svc.issue_challenge(now)
+    req = _hardware_request(root, challenge, level)
+    with db.begin() as conn:
+        resp = svc.enrol(conn, req, now + 1)
+    assert int(resp.device_cert.attestation) == level
+    with db.begin() as conn:
+        assert Records().get_device(conn, bytes(resp.device_cert.address)).attestation == level
+
+
+@pytest.mark.parametrize("mode", [Mode.TESTBENCH, Mode.PRODUCTION])
+def test_hardware_attestation_without_pinned_roots_or_with_a_foreign_root_is_refused_and_leaves_no_account(service, db, mode):
+    import time
+
+    import attestation_chains as ac
+    from cryptography.hazmat.primitives.serialization import Encoding
+
+    now = int(time.time() * 1000)
+    for verifier in (AttestationVerifier([], set()), AttestationVerifier([ac.make_root("Other")[1].public_bytes(Encoding.DER)], set())):
+        svc, _ = service(mode, verifier)
+        challenge, _ = svc.issue_challenge(now)
+        req = _hardware_request(ac.make_root(), challenge, 1)
+        with db.begin() as conn:
+            with pytest.raises(CentralError) as exc:
+                svc.enrol(conn, req, now + 1)
+        assert exc.value.code == ErrorCode.UNAUTHORISED and "attestation_failed" in exc.value.detail
+        with db.begin() as conn:
+            assert Records().list_audit(conn, 5) == []
+
+
 @pytest.mark.parametrize("attestation", [1, 2])
-def test_hardware_attestation_is_not_built_yet(service, db, mode, attestation):
-    svc, _ = service(mode)
+def test_hardware_attestation_without_evidence_is_malformed(service, db, attestation):
+    svc, _ = service(Mode.PRODUCTION, AttestationVerifier([], set()))
     challenge, _ = svc.issue_challenge(NOW)
     with db.begin() as conn:
-        with pytest.raises(NotBuilt) as exc:
+        with pytest.raises(CentralError) as exc:
             svc.enrol(conn, Device().request(challenge, attestation=attestation), NOW + 1)
-    assert exc.value.code == ErrorCode.NOT_BUILT and "attestation" in exc.value.detail
-    with db.begin() as conn:
-        assert Records().get_account(conn, b"\x00" * 20) is None
+    assert exc.value.code == ErrorCode.MALFORMED
 
 
 def test_re_enrolling_returns_fresh_certificates_for_the_same_account(service, db):
