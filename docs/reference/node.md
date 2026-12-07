@@ -68,3 +68,19 @@ Rulings (see `docs/build-log/phase-02.md`): reliability = mean over peers' repor
 - `block_hash(&Block)`: SHA-256 of the SSZ of the whole signed block.
 - `verify_block(&Block, &prev_hash, &primary_key)`: empty block, wrong `prev_hash`, wrong Merkle root, bad signature, in that order. The caller checks the height and each decision's vote certificate.
 - Rulings that need team sign-off (master leaves them open): what `block_hash` covers, height and `prev_hash` of the first block, the extra `start_ms` argument. Listed in `docs/build-log/phase-02.md`.
+
+## Node storage (`bitmesh-storage`, phase 4 task 1)
+`NodeStore` trait plus `SqliteStore::open(path)`: one SQLite file per node (bundled SQLite, WAL mode, schema in `src/schema.sql` = master 10.1). Run its tests with `cargo test -p bitmesh-storage` (11 tests).
+
+| Methods | Behaviour |
+|---|---|
+| `get_kv`, `put_kv` | key/value bytes for mode, pool id, roles, pool-locked flag, certificates; put overwrites |
+| `load_accounts`, `save_account` | `StoredAccount { balance, last_nonce, pending_tx, session_spent }` (the storage crate may not use the ledger's type; the runtime converts) |
+| `put_decision`, `decisions_from(seq)` | seq order; an identical decision twice is fine; a different decision at the same seq, or the same transaction at another seq, is `StoreError::Conflict` |
+| `put_block`, `blocks_from(height)`, `unacked_blocks`, `mark_blocks_acked(up_to)` | height order; conflicting block at a height is `Conflict`; the stored hash is SHA-256 of the block's SSZ |
+| `put_my_tx`, `my_txs` | upsert by transaction id; `created_ms` is the transaction's own `timestamp_ms`; `status` is free text (OPEN-052) |
+| `upsert_directory(result, now_ms)`, `lookup_directory` | only `found` results are stored |
+| `append_audit`, `audit_from(id)` | increasing ids; `audit_from` includes `id` |
+| `put_replica`, `replica_from(seq)` | whiteboard replication log, seq order |
+
+Deviations from the plan's signatures (builder rulings): `upsert_directory` takes `now_ms` because the table has `updated_ms` and the storage crate has no clock; `unacked_blocks` was added so the sync code can find what central has not acknowledged. A file that is not a database makes `open` return an error. u64 values are stored as the same 64 bits in SQLite's signed integers.

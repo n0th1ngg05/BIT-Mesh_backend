@@ -112,7 +112,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 9
 - **Open items:** 022
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 4 task 1 done: `NodeStore` trait and SQLite store (bundled SQLite, WAL)
 
 ## `backend/node/crates/sync`
 - **Purpose:** Reintegration

@@ -6,3 +6,9 @@ publish.workspace = true
 
 [dependencies]
 bitmesh-contracts = { path = "../../../contracts/rust" }
+rusqlite = { version = "0.37", features = ["bundled"] }
+ethereum_ssz = "0.10.4"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3"
