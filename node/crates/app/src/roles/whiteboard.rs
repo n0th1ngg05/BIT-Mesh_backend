@@ -242,6 +242,21 @@ impl Node {
         };
         let env = self.seal(t, payload);
         let _ = self.net.publish(Topic::Control(pool_id), env.clone());
+        if t == MsgType::Heartbeat {
+            // [OPEN-060] master 8.4 says a validator "unreachable" is replaced but not how the primary finds out: the
+            // heartbeat also goes straight to every validator, and a failed send is the unreachable signal.
+            let targets: Vec<Address> = self.ctx.as_ref().map(|c| c.roles.validators.iter().copied().filter(|a| *a != self.me).collect()).unwrap_or_default();
+            for peer in targets {
+                let (net, e, tx) = (self.net.clone(), env.clone(), self.int_tx.clone());
+                tokio::spawn(async move {
+                    let msg = match net.send(&peer, e).await {
+                        Ok(()) => Internal::PeerOk(peer),
+                        Err(_) => Internal::PeerFailed(peer),
+                    };
+                    let _ = tx.send(msg);
+                });
+            }
+        }
         if let Some(rc) = rc {
             if let Some(c) = self.ctx.as_mut() {
                 apply_to_roles(&mut c.roles, &rc);

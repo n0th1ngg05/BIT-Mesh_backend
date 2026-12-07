@@ -94,6 +94,7 @@ pub(crate) enum Cmd {
     Submit { receiver: Address, amount: u64, reply: oneshot::Sender<TxOutcome> },
     SubmitSigned { tx: SignedTx, reply: oneshot::Sender<TxOutcome> },
     SubmitCentral { receiver: Address, amount: u64, reply: oneshot::Sender<TxOutcome> },
+    BuildPoolTx { receiver: Address, amount: u64, nonce: Option<u64>, reply: oneshot::Sender<Option<SignedTx>> },
     Status(oneshot::Sender<NodeStatus>),
 }
 
@@ -133,6 +134,12 @@ impl NodeHandle {
     /// Send an already built transaction (replay and tamper tests of the testbench).
     pub async fn submit_signed(&self, tx: SignedTx) -> Result<TxOutcome, RuntimeError> {
         self.ask(|reply| Cmd::SubmitSigned { tx, reply }).await
+    }
+
+    /// Build (but do not send) a pool transaction signed and stamped like a real one; `nonce` None means the next one.
+    /// Used by the testbench to replay and tamper.
+    pub async fn build_pool_tx(&self, receiver: Address, amount: u64, nonce: Option<u64>) -> Result<Option<SignedTx>, RuntimeError> {
+        self.ask(|reply| Cmd::BuildPoolTx { receiver, amount, nonce, reply }).await
     }
 
     /// Always the central path; refused while the node is pool-locked [N-01].
@@ -711,6 +718,11 @@ impl Node {
             MsgType::Decision => self.on_decision_msg(env),
             MsgType::DecisionFetch => self.on_decision_fetch(env),
             MsgType::ReplicaUpdate => self.on_replica_update(from, env),
+            MsgType::Heartbeat => {
+                // the primary also sends its heartbeat straight to each validator to learn whether it is reachable [OPEN-060]
+                self.on_control_gossip(t, env);
+                vec![self.ok_reply(0)]
+            }
             _ => vec![self.ok_reply(1)],
         }
     }
@@ -720,6 +732,9 @@ impl Node {
             Cmd::Submit { receiver, amount, reply } => self.cmd_submit(receiver, amount, reply),
             Cmd::SubmitSigned { tx, reply } => self.cmd_submit_signed(tx, reply),
             Cmd::SubmitCentral { receiver, amount, reply } => self.cmd_submit_central(receiver, amount, reply),
+            Cmd::BuildPoolTx { receiver, amount, nonce, reply } => {
+                let _ = reply.send(self.build_pool_tx(receiver, amount, nonce));
+            }
             Cmd::Status(reply) => {
                 let ctx = self.ctx.as_ref();
                 let _ = reply.send(NodeStatus {

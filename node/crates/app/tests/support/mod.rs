@@ -168,6 +168,13 @@ pub struct Cluster {
     pub hub: MemHub,
     pub shutdown: CancellationToken,
     pub tune: Arc<dyn Fn(&mut RuntimeParams) + Send + Sync>,
+    /// Ten-node clusters are heavy: one at a time, so timing-based assertions do not depend on the other tests.
+    _gate: tokio::sync::OwnedMutexGuard<()>,
+}
+
+fn gate() -> Arc<tokio::sync::Mutex<()>> {
+    static GATE: std::sync::OnceLock<Arc<tokio::sync::Mutex<()>>> = std::sync::OnceLock::new();
+    GATE.get_or_init(|| Arc::new(tokio::sync::Mutex::new(()))).clone()
 }
 
 pub fn config_dir() -> std::path::PathBuf {
@@ -212,6 +219,7 @@ impl Cluster {
             hub: MemHub::new(),
             shutdown: CancellationToken::new(),
             tune,
+            _gate: gate().lock_owned().await,
         };
         let mut rng = StdRng::seed_from_u64(5);
         for i in 0..n {

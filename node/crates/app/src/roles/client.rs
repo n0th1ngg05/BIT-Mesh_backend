@@ -34,6 +34,13 @@ impl Node {
         }
     }
 
+    pub(crate) fn build_pool_tx(&self, receiver: Address, amount: u64, nonce: Option<u64>) -> Option<SignedTx> {
+        let c = self.ctx.as_ref()?;
+        let key = c.pool_key?;
+        let nonce = nonce.unwrap_or_else(|| c.ledger.account(&self.me).map(|a| a.last_nonce).unwrap_or(self.balance_cert.last_nonce) + 1);
+        Some(build_tx(self.ks.as_ref(), receiver, amount, nonce, self.now(), Some((&key, &c.pool_id)), self.cfg.rotation_s))
+    }
+
     pub(crate) fn cmd_submit_signed(&mut self, tx: SignedTx, reply: oneshot::Sender<TxOutcome>) {
         if self.in_pool_mode() {
             self.start_pool_tx(tx, reply);
@@ -174,7 +181,14 @@ impl Node {
                 c.decisions.insert(d.seq, d.clone());
                 self.fetch_decisions(missing_from);
             }
-            Ok(ApplyOutcome::Duplicate) => {}
+            Ok(ApplyOutcome::Duplicate) => {
+                // a replay of a decided transaction: whoever waits for it gets the decision that already exists [OPEN-060]
+                let id = tx_id(&d.tx.body);
+                let reason = d.votes.iter().find(|v| !v.vote.approve).map(|v| v.vote.reason).unwrap_or(0);
+                if let Some(o) = c.outcomes.remove(&id) {
+                    let _ = o.send(TxOutcome { tx_id: id, approved: d.approved, reason: if d.approved { 0 } else { reason }, seq: Some(d.seq), detail: None });
+                }
+            }
             Err(_) => {}
         }
         // decisions held back by a gap may now be next in line

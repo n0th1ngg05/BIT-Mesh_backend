@@ -143,3 +143,11 @@ Tests: `cargo test -p bitmesh-whiteboard` (10 tests: early and deadline decision
 
 Tests: `cargo test -p bitmesh-audit` (8 tests: all 14 sample events round-trip to identical JSON, the 3 invalid samples are refused, the P-41 mapping, record stamping, batching and token, bounded queue, failed post keeps events, background flusher). The HTTP side is tested against an in-process stub, not the real dashboard (phase 6). Readings the master leaves open are OPEN-059.
 
+
+## Node runtime (`bitmesh-app`, phase 4 task 9)
+
+One actor task per node owns all state (`Node` in `runtime.rs`); handlers never block, spawned tasks report back through `Internal` events. `start_node(NodeDeps, shutdown) -> NodeHandle` returns at once, `run_node` waits for shutdown. The handle offers `submit_tx`, `submit_signed`, `build_pool_tx` (build without sending, used to replay and tamper), `submit_central`, `status`, `stop`. Roles live in `roles/{client,validator,whiteboard,relayer}.rs`; the pool state machine (`bitmesh-pool`) drives the mode, the whiteboard crate drives the primary and backups, and the runtime turns their actions into messages. Where the master is silent the runtime follows OPEN-060.
+
+What the integration tests show (`cargo test -p bitmesh-app --test pool_flow`, 10 tests, ten nodes on the in-memory network with the condition layer, serialised by a gate in `tests/support`): a pool forms after a central outage; a transaction is approved by the validators and applied by sender, receiver and primary; replay returns the old decision once; a second transaction while one is pending is rejected with reason 5; insufficient balance is rejected with reason 6 and moves nothing; a node cut off from everybody gets no decision; a pool-locked node refuses central transactions (reason 10); a failed validator is replaced; a failed primary is replaced by a backup and the next decision gets the next sequence number; a restarted node resumes its pool with its ledger copy. In the testbench the validator count is the percent rule alone (3 for ten nodes); production keeps the minimum of 4.
+
+Test timing: the workspace profile optimises dependencies (`[profile.dev.package."*"] opt-level = 2` in `backend/Cargo.toml`) because unoptimised signature checks made ten-node tests miss their deadlines.

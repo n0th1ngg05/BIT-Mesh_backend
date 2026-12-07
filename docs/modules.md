@@ -142,9 +142,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Business rules
 - **May depend on:** All node crates
 - **Decisions:** Rule 2, modes
-- **Open items:** 039, 040
+- **Open items:** 039, 040, 060
 - **Consult:** Unassigned
-- **Status:** phase 1 done for configuration and mode switch; phase 2 added the phase 2 vector generator; runtime wiring not started
+- **Status:** phase 1 done for configuration and mode switch; phase 2 added the phase 2 vector generator; phase 4 task 9 added the node runtime (pool formation, key grant, transactions, failover) with 10 passing integration tests; launcher and control API not built yet
 
 ## `backend/central/processing`
 - **Purpose:** Normal-mode transactions
