@@ -37,3 +37,14 @@ Tests: `tests/dashboard/test_state.py` (11), `tests/dashboard/test_intake.py` (9
 - Central not answering: lists and decisions give `503 {"detail": "central unreachable"}`. Error bodies of proxied routes are `{"detail": ...}`; auth errors keep `{"code", "detail"}`.
 - `GET /api/status` shows `central_reachable` from the client (`null` until the first call).
 Tests: `tests/dashboard/test_central_proxy.py` (11, against a stub central).
+
+## Testbench controls and run recording (task 4) [OPEN-075]
+All routes below exist only in testbench mode (production: 403 `not_testbench`). Operator token unless noted.
+- `GET /api/testbench/conditions` (operator or node token) -> the conditions JSON of master 11.5: `{central_reachable: {"*"|"<index>": bool}, delay_ms, jitter_ms, loss_pct (0-100), partitions: [[index]], battery: {"<index>": 0-100}, offline_nodes: [index]}`. Default `{central_reachable: {"*": true}, 0, 0, 0, [], {}, []}`.
+- `PUT /api/testbench/conditions` replaces the whole document (missing parts take the defaults). Invalid or unknown keys: 422, nothing changes. Returns the stored conditions.
+- `POST /api/testbench/transactions {from, to, amount}`, `/load {tps, seconds}`, `/attack {kind: replay|tamper_h2|forge_h3|wrong_epoch, from, to}` are checked and forwarded to the launcher control API at `BITMESH_CONTROL_URL` (default `http://127.0.0.1:8300`, 30 s timeout); its answer and refusals (as `{"detail": ...}`) come back; no launcher: 503 `{"detail": "launcher unreachable"}`.
+- `POST /api/testbench/credit {address, amount}` -> central `/admin/credit` (central's answer; 503 when central is down).
+- `POST /api/testbench/runs {"action": "start"|"stop", "label"?}` -> run record `{id, label, mode, started_ms, stopped_ms}`; 409 when a run is already active (start) or none is (stop). `GET /api/testbench/runs/{id}` -> the record plus `active`, `events` (lines in events.jsonl) and `conditions_recorded` (lines in conditions.jsonl); 404 when unknown.
+- Run folder `BITMESH_RUN_DIR/<UTC timestamp>[-<label>]/`: `run.json`, `config.json` (mode, values, overrides applied, warnings), `conditions.jsonl` (`{time_ms, conditions}`: the starting conditions, then each accepted change), `events.jsonl` (every telemetry event while the run is active), `launcher.json` (copied from the newest launcher folder when there is one).
+- A run with no `stopped_ms` is open. After a restart `RunStore` reopens the newest open run, `restore(state)` feeds its events back into `LiveState` (nothing is written twice) and the last recorded conditions are active again.
+Tests: `tests/dashboard/test_testbench.py` (39).

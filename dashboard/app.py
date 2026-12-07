@@ -6,6 +6,7 @@ modules. In production every `/api/testbench/*` route answers 403 `not_testbench
 from __future__ import annotations
 
 import logging
+import os
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -13,7 +14,7 @@ from fastapi.responses import JSONResponse
 from bitmesh_contracts.codes import ErrorCode
 from bitmesh_contracts.config import Config, Mode
 
-from dashboard.controls import reviews
+from dashboard.controls import reviews, testbench
 from dashboard.controls.auth import ApiError, Tokens, require
 from dashboard.monitoring import central_routes, intake, routes
 
@@ -21,8 +22,9 @@ log = logging.getLogger("bitmesh.dashboard")
 PORT = 8200
 
 
-def create_app(config: Config, mode: Mode, central_client, state, run_store, tokens: Tokens | None = None) -> FastAPI:
-    """`tokens` is an addition to the plan signature (the plan names no way to pass them) [OPEN-072].
+def create_app(config: Config, mode: Mode, central_client, state, run_store, tokens: Tokens | None = None, control_client=None) -> FastAPI:
+    """`tokens` and `control_client` are additions to the plan signature [OPEN-072]; `control_client` (testbench only) defaults to the launcher
+    at `BITMESH_CONTROL_URL`.
 
     `state.counts() -> (nodes, pools)`, `central_client.reachable() -> bool | None`, `run_store.active() -> bool`.
     """
@@ -31,6 +33,16 @@ def create_app(config: Config, mode: Mode, central_client, state, run_store, tok
     app = FastAPI(title="BIT-Mesh dashboard service")
     app.state.config, app.state.mode, app.state.tokens = config, mode, tokens
     app.state.central, app.state.live, app.state.runs = central_client, state, run_store
+    if mode is Mode.TESTBENCH:
+        app.state.control = control_client or testbench.ControlClient(os.environ.get("BITMESH_CONTROL_URL", "http://127.0.0.1:8300"))
+        app.state.conditions = testbench.ConditionStore()
+        if hasattr(run_store, "restore"):  # a run left open by a restart: rebuild the state from its events, then record new ones
+            run_store.restore(state)
+            last = run_store.last_conditions()
+            if last is not None:
+                app.state.conditions.set(last)
+        if hasattr(run_store, "record_event"):
+            state.subscribe(run_store.record_event)
 
     @app.exception_handler(ApiError)
     async def api_error(_: Request, exc: ApiError) -> JSONResponse:
@@ -46,6 +58,8 @@ def create_app(config: Config, mode: Mode, central_client, state, run_store, tok
     app.include_router(routes.router)
     app.include_router(central_routes.router)
     app.include_router(reviews.router)
+    if mode is Mode.TESTBENCH:
+        app.include_router(testbench.router)
 
     if mode is Mode.PRODUCTION:
         @app.api_route("/api/testbench/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], dependencies=[Depends(require("operator"))])
