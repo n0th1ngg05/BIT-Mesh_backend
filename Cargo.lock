@@ -853,6 +853,10 @@ dependencies = [
  "bitmesh-consensus",
  "bitmesh-contracts",
  "bitmesh-ledger",
+ "ethereum_ssz",
+ "rand 0.10.4",
+ "ssz_types",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

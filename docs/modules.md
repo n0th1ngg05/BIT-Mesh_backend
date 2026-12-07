@@ -40,7 +40,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Networking or storage code
 - **May depend on:** Interfaces only for network/storage
 - **Decisions:** 1.3-1.6, 5.1, 5.2
-- **Open items:** 002, 005-010
+- **Open items:** 002, 005-010, 057
 - **Consult:** Unassigned
 - **Status:** done (phase 4 task 6): mode state machine with 33 tests; open readings in OPEN-057
 
@@ -57,6 +57,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 ## `backend/node/crates/whiteboard`
 - **Purpose:** Directory and whiteboard records
 - **Belongs:** IP/MAC directory, whiteboard data
+- **Built (phase 4, task 7):** `Whiteboard::handle(WbEvent, now) -> Vec<Action>`: primary (tally, sequencing, replication, blocks, beacons, heartbeats, validator replacement), backup (ordered replicas, recount, block ack) and failover. Open items: 058
 - **Does not belong:** Independent approval
 - **May depend on:** Contracts, interfaces
 - **Decisions:** 3.5, 9.3

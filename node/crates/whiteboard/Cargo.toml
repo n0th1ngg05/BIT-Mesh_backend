@@ -9,3 +9,9 @@ bitmesh-contracts = { path = "../../../contracts/rust" }
 bitmesh-auth = { path = "../auth" }
 bitmesh-consensus = { path = "../consensus" }
 bitmesh-ledger = { path = "../ledger" }
+ethereum_ssz = "0.10.4"
+ssz_types = "0.14.1"
+thiserror = "2"
+
+[dev-dependencies]
+rand = "0.10"
