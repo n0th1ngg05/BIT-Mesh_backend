@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-trait = "0.1"
 ethereum_ssz = "0.10.4"
 ethereum_ssz_derive = "0.10.4"
 serde = { version = "1.0.229", features = ["derive"] }

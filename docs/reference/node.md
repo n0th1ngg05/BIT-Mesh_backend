@@ -84,3 +84,15 @@ Rulings (see `docs/build-log/phase-02.md`): reliability = mean over peers' repor
 | `put_replica`, `replica_from(seq)` | whiteboard replication log, seq order |
 
 Deviations from the plan's signatures (builder rulings): `upsert_directory` takes `now_ms` because the table has `updated_ms` and the storage crate has no clock; `unacked_blocks` was added so the sync code can find what central has not acknowledged. A file that is not a database makes `open` return an error. u64 values are stored as the same 64 bits in SQLite's signed integers.
+
+## Central link (`bitmesh-sync`, phase 4 task 2) and shared interfaces
+Shared interfaces now live in `bitmesh-contracts` (`link.rs`): `Clock` (with `SystemClock` and the hand-moved `ManualClock`), `NetError` and the `CentralLink` trait. They are there because `network` (condition layer), `sync` (WebSocket client) and `app` all need them and the dependency table lets those crates share only `contracts` and `auth` (OPEN-053).
+
+`bitmesh_sync`:
+- `WsCentralLink::new(base_url, keystore)` implements `CentralLink`. `health()` is `GET /health` with a 2 s timeout and returns the round trip in ms (`Timeout`, `Unreachable`, or `Refused` when central answers not-ok). `call(envelope)` sends one frame on one persistent WebSocket (`ws://…/ws`, derived from the base URL) and returns the reply frame; calls go one at a time. A connection that fails is dropped and the next call opens a new one. A send failure is retried once on a fresh connection; once the frame has gone out it is never resent, so a lost reply is an error for the caller. `with_timeouts` sets the health and call timeouts (call timeout default 10 s, OPEN-053).
+- `ChallengeSource::challenge()` is `GET /enrol/challenge`; `WsCentralLink` implements it.
+- `enrol(link, keystore, clock, attestation, evidence, trust_anchor)` fetches a challenge, sends the signed `EnrolRequest`, and checks the answer before returning it: issuer chain to the trusted root, device certificate for this device's own keys, balance certificate. Central's `ErrorMsg` becomes `NetError::Refused("central error <code>: <detail>")`.
+- `refresh_balance(link, keystore, clock, trust_anchor, device_cert)` asks for and verifies a fresh balance certificate.
+- Deviations from the plan's signatures: `enrol` and `refresh_balance` take the clock and the trust anchor (so they can verify what central returns), and `enrol` takes a `ChallengeSource` as well as a `CentralLink` because the challenge comes over HTTP, not WebSocket. Only `http://` and `ws://` work now: TLS is not compiled in (OPEN-053).
+
+Tests: `cargo test -p bitmesh-sync` (11 tests against an in-process stub of the central server: health ok, not-ok, timeout, unreachable; call round trip and connection reuse; reconnect after a restart; enrolment with a good root, a wrong root and a refusal; balance refresh; fresh challenges). Interoperation with the real Python central server is checked in task 10.

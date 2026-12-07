@@ -122,7 +122,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 10
 - **Open items:** 037
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 4 task 2 done: central link (health, WebSocket call), enrolment and balance refresh client; batching and history upload not started (phase 5)
 
 ## `backend/node/crates/audit`
 - **Purpose:** Node event logging

@@ -3,6 +3,7 @@
 pub mod codes;
 pub mod envelope;
 pub mod ids;
+pub mod link;
 pub mod messages;
 pub mod samples;
 pub mod vectors;
@@ -11,5 +12,6 @@ pub mod types;
 pub use codes::*;
 pub use envelope::*;
 pub use ids::*;
+pub use link::*;
 pub use messages::*;
 pub use types::*;
