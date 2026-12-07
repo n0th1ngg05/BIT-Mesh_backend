@@ -272,9 +272,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Direct access to node or central; mobile-app screens
 - **May depend on:** Dashboard service only
 - **Decisions:** Project brief (dashboard), rule 3
-- **Open items:** 036, 040
+- **Open items:** 036, 040, 100, 101
 - **Consult:** Unassigned
-- **Status:** built (phase 6 task 7), component tests pass, rendered from documents captured from the running service (sample telemetry only); not yet run with central, launcher and nodes
+- **Status:** built (phase 6 task 7), component tests pass, rendered from documents captured from the running service (sample telemetry only); not yet run with central, launcher and nodes. Runs view (`Runs.tsx`, plan 07 task 4) built with hand-written fixtures; **not checked with real report data**
 
 ## `frontend/simulation`
 - **Purpose:** Test-mode parameter and condition controls

@@ -49,3 +49,8 @@ Deferred minors (not fixed, listed for Humza): conditions form accepts an index 
 
 ## What comes next
 The full testbench session with Humza (dashboard against the real service was done for the sample telemetry only, see above): central, launcher with ten nodes, dashboard, `npm run dev`; check that an outage, pool formation and transactions appear live and that the fixtures match the real documents. The phase 6 definition of done (master 13) is not met until that check is done.
+
+## Update 2: Runs view (plan 07 task 4, frontend half)
+Built with tests first (RED seen: both new test files failed on the missing modules). `shared/runs.ts` (routes, error text), `system-status/Runs.tsx`, types, `shared/run-fixtures.ts`, wired into System status for testbench only. Tests: 4 helper tests, 17 Runs tests, 1 section test. Full suite 108/108, `tsc` clean, build succeeds. Open items: OPEN-100 (report in `<pre>`, no Markdown library), OPEN-101 (manual refresh, no polling).
+**Not checked with real report data.** The scenarios have not been run against a real stack, so the fixtures are hand-written to the shapes in `dashboard.md` and `evaluation.md`. Nothing was looked at in a browser. Whether the real service sends exactly these shapes (for example integer-string keys in `rejections`, absent `reason`) is unverified.
+Reading made: the rejection reason keys are integer codes as strings and are named with the existing reason table; the sync target is shown as the window `window_min_ms to window_max_ms`.
