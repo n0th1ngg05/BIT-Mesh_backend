@@ -131,6 +131,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Network interruption/reconnection logging
 - **May depend on:** Contracts, interfaces
 - **Decisions:** Audit log
+- **Built (phase 4, task 8):** `AuditLog::record`, `audit_kind_for` (telemetry kind to master 6.4 audit kind, none for network interruptions [P-41]), `TelemetryEvent`/`EventBody` (the 14 kinds of master 11.3), `TelemetrySink`, `HttpTelemetrySink` (1 s batches of at most 500, queue of 10,000 drops oldest), `NullSink`. Open items: 059
 - **Open items:** 041
 - **Consult:** Unassigned
 - **Status:** not started

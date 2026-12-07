@@ -137,3 +137,9 @@ Backup: replicas are applied strictly in order and acknowledged; a gap is answer
 
 Tests: `cargo test -p bitmesh-whiteboard` (10 tests: early and deadline decisions, recipients, replication gap re-send, heartbeat loss, validator replacement, no double sequence number across failover, recount mismatch, block cutting and ack, timers). Readings the master leaves open are OPEN-058.
 
+## Audit and telemetry (`bitmesh-audit`)
+
+`AuditLog::new(clock).record(kind, pool_id, subject, detail) -> AuditRecord` stamps the node time and cuts `detail` to 256 bytes on a character boundary; storing the record is the caller's job. `audit_kind_for(&EventBody)` says which telemetry events are also audit records; heartbeats, mode changes and network interruptions are not [P-41]. `TelemetryEvent` is the JSON of master 11.3 (`battery_pct` above 100 and `reason` above 12 are refused when reading, unknown kinds too). `HttpTelemetrySink::new(base_url, token)` queues events (10,000 at most, oldest dropped, `dropped()` counts them) and `spawn_flusher` posts them to `/api/telemetry` every second with the bearer token in requests of at most 500; a failed post keeps the events for the next try. `NullSink` throws everything away.
+
+Tests: `cargo test -p bitmesh-audit` (8 tests: all 14 sample events round-trip to identical JSON, the 3 invalid samples are refused, the P-41 mapping, record stamping, batching and token, bounded queue, failed post keeps events, background flusher). The HTTP side is tested against an in-process stub, not the real dashboard (phase 6). Readings the master leaves open are OPEN-059.
+
