@@ -1,7 +1,7 @@
 """Central read and admin API (master 11.6). Every route needs `Authorization: Bearer <BITMESH_CENTRAL_ADMIN_TOKEN>`.
 
-`POST /admin/credit` exists only in testbench mode (production answers 403). Review decisions record the operator's
-choice only; what an approval does to funds belongs to settlement (phase 5, OPEN-051).
+`POST /admin/credit` exists only in testbench mode (production answers 403). A review decision runs `central.review.actions.decide`: approve applies the
+transfer if balances allow, reject and hold follow master 8.5 (phase 5 task 4, OPEN-069).
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from bitmesh_contracts.codes import ErrorCode
 from bitmesh_contracts.config import Mode
 
 from central.records.repo import Account
+from central.review.actions import CannotApply, Insufficient, ReviewClosed, ReviewMissing, decide as decide_review
 
 HEX_ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
 U64_MAX = 2**64 - 1
@@ -33,7 +34,7 @@ def parse_address(text: str) -> bytes:
 
 
 class Decision(BaseModel):
-    action: Literal["approved", "rejected", "held"]
+    action: Literal["approve", "reject", "hold", "approved", "rejected", "held"]
     notes: str = ""
     operator: str = Field(min_length=1)
 
@@ -96,15 +97,17 @@ def build_router(records, engine, mode: Mode, admin_token: str | None, clock) ->
     @router.post("/api/reviews/{review_id}/decision")
     def decide(review_id: int, decision: Decision) -> dict:
         now = clock()
-        with engine.begin() as conn:
-            outcome = records.decide_review(conn, review_id, decision.action, decision.notes, decision.operator, now)
-            if outcome == "missing":
-                raise HTTPException(404, "unknown review")
-            if outcome == "decided":
-                raise HTTPException(409, "review already decided")
-            review = records.get_review(conn, review_id)
-            records.insert_audit(conn, None, "review_decision", now, None,
-                                 {"review": review_id, "action": decision.action, "operator": decision.operator})
+        try:
+            with engine.begin() as conn:
+                review = decide_review(conn, review_id, decision.action, decision.operator, decision.notes, now, records)
+        except ReviewMissing:
+            raise HTTPException(404, "unknown review") from None
+        except ReviewClosed:
+            raise HTTPException(409, "review already decided") from None
+        except Insufficient:
+            raise HTTPException(422, "insufficient: the sender's balance does not allow this transaction") from None
+        except CannotApply as exc:
+            raise HTTPException(422, str(exc)) from None
         return review_json(review)
 
     @router.post("/admin/credit")

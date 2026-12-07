@@ -96,10 +96,10 @@ Built and tested (`tests/central/test_api.py`, 6 tests). All routes need `Author
 |---|---|
 | `GET /api/accounts/{address}` | `{address, balance, last_nonce, pool_locked_pool_id}`; 404 unknown, 422 if the address is not `0x` + 40 hex digits |
 | `GET /api/transactions`, `/api/pools`, `/api/reviews`, `/api/audit` | newest first, `limit` 1–200 (default 50), `before` cursor (`created_ms` for transactions, `formed_ms` for pools, `id` for reviews and audit); bytes and addresses are `0x` hex |
-| `POST /api/reviews/{id}/decision` `{action: approved|rejected|held, notes, operator}` | records the decision and an audit row of kind `review_decision`; 404 unknown, 409 already decided (OPEN-051) |
+| `POST /api/reviews/{id}/decision` `{action: approve|reject|hold (or approved|rejected|held), notes, operator}` | runs `central.review.actions.decide` (below) and writes an audit row `review_decision`; 404 unknown, 409 already decided, 422 when an approval cannot be applied (insufficient balance, unknown account) |
 | `POST /admin/credit` `{address, amount}` | testbench only (production 403 `{"code":5}`); adds `amount` (1 … 2^64−1) to an existing account (404 if unknown), audit kind `credit`; returns the new balance |
 
-`/api/pools` and `/api/reviews` stay empty until phase 5 fills them. Known limit: the cursors on `created_ms` and `formed_ms` can skip rows that share a millisecond.
+`/api/pools` and `/api/reviews` are filled by the sync intake and the replay (phase 5). Known limit: the cursors on `created_ms` and `formed_ms` can skip rows that share a millisecond.
 
 ## Sync intake (`central/sync_intake`, phase 5 task 2) [OPEN-065, OPEN-066, OPEN-067]
 
@@ -126,3 +126,15 @@ Shown by `pytest tests/central/test_sync_intake.py` (14 tests: the three Rust-ma
 At the end the members' `pool_locked_pool_id` is cleared (N-02) and `pools.completed_ms` is set. A second call for a completed pool does nothing; `SyncComplete` is idempotent. Balances cannot go negative (checked before every transfer, and the database refuses it).
 
 Shown by `pytest tests/central/test_replay.py` (39 tests): happy path, rejected decision, nonce used elsewhere (cross-pool duplicate), dependants, insufficient balance and unknown account, offline cap, hold placement and its effect on spendable balance, replay twice, the Rust-made vector pool through intake + `SyncComplete`, and 30 seeded random pools (no negative balance, total money conserved, every decision ends `settled`/`flagged`/`rejected`, one open review per flagged transaction, nonces continue without a gap, locks cleared).
+
+## Review queue (`central/review`, phase 5 task 4) [OPEN-069]
+
+`open_review(conn, tx_id, reason, now_ms, records=None) -> id` opens a review (the replay calls it for every flagged transaction). `decide(conn, review_id, action, operator, notes, now_ms, records=None)` takes `approve | reject | hold` (the API also accepts `approved | rejected | held`):
+
+| Action | Effect |
+|---|---|
+| `approve` | applies the transfer to central balances if the sender's spendable balance (balance minus holds) covers it, sender `last_nonce` = max(current, nonce); transaction `settled`; holds of that transaction released. If the balance is short: `Insufficient` (API 422), nothing changes and the review stays open |
+| `reject` | transaction `rejected`, holds released, no transfer |
+| `hold` | transaction `held`, holds stay; the review state `held` is closed |
+
+A review that is not `open` raises `ReviewClosed` (API 409); an unknown id `ReviewMissing` (404). The re-confirmation with both users (master 11.1) is outside the system: `operator` and `notes` stand for it. Every decision writes an audit row `review_decision` with the operator, the action, the notes and the time. Shown by `pytest tests/central/test_review.py` (11 tests: each action, insufficient, closed review for every action, unknown review, bad action, approval without a transaction, and the HTTP route end to end) and `tests/central/test_api.py`.

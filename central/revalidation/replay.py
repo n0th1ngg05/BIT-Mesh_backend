@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from bitmesh_contracts.config import Config
 from bitmesh_contracts.messages import Decision
 from central.records.repo import Account, Records
+from central.review.queue import open_review
 
 
 @dataclass
@@ -81,7 +82,7 @@ def replay_pool(conn, pool_id: bytes, now_ms: int, config: Config, records: Reco
             report.settled += 1
             continue
         records.set_transaction_status(conn, row.tx_id, "flagged")
-        records.insert_review(conn, row.tx_id, why, now_ms)
+        open_review(conn, row.tx_id, why, now_ms, records)
         records.insert_audit(conn, pool_id, "sync_event", now_ms, sender, {"kind": "tx_flagged", "text": why, "tx_id": "0x" + row.tx_id.hex()})
         report.flagged += 1
         report.flagged_tx.append(row.tx_id)

@@ -228,6 +228,13 @@ class Records:
             state=state, notes=notes, decided_by=decided_by, decided_ms=decided_ms))
         return "ok"
 
+    def lock_review(self, conn: Connection, review_id: int) -> ReviewRow | None:
+        """The review with its row locked `FOR UPDATE` (`None` if unknown)."""
+        r = conn.execute(select(schema.reviews).where(schema.reviews.c.id == review_id).with_for_update()).first()
+        if r is None:
+            return None
+        return ReviewRow(int(r.id), bytes(r.tx_id), r.reason, r.state, r.notes, int(r.created_ms), r.decided_by, r.decided_ms)
+
     def get_review(self, conn: Connection, review_id: int) -> ReviewRow | None:
         r = conn.execute(select(schema.reviews).where(schema.reviews.c.id == review_id)).first()
         if r is None:

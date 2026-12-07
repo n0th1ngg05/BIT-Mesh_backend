@@ -182,9 +182,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Automatic reversal
 - **May depend on:** Contracts, central records
 - **Decisions:** 11
-- **Open items:** 015
+- **Open items:** 015, 069
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 5 task 4 done: `open_review`, `decide` (approve/reject/hold) and the decision route; open items 069
 
 ## `backend/central/records`
 - **Purpose:** Central records
