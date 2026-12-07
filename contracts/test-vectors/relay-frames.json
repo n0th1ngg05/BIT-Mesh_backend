@@ -1,0 +1,247 @@
+{
+  "crc16": [
+    {
+      "crc16": 10673,
+      "data_hex": "313233343536373839"
+    },
+    {
+      "crc16": 65535,
+      "data_hex": ""
+    },
+    {
+      "crc16": 57840,
+      "data_hex": "00"
+    },
+    {
+      "crc16": 42721,
+      "data_hex": "ffffffffffffffffffff"
+    }
+  ],
+  "frames": [
+    {
+      "dst_relay": 3085,
+      "frag_count": 1,
+      "frag_index": 0,
+      "hex": "b7010003010203040a0b0c0d0001030102033882",
+      "kind": 0,
+      "msg_id": 16909060,
+      "name": "single data frame",
+      "payload_hex": "010203",
+      "src_relay": 2571,
+      "ttl": 3
+    },
+    {
+      "dst_relay": 65535,
+      "frag_count": 5,
+      "frag_index": 4,
+      "hex": "b7010001ffffffff0001ffff04052801203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bba9252",
+      "kind": 0,
+      "msg_id": 4294967295,
+      "name": "broadcast, last fragment",
+      "payload_hex": "01203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bba",
+      "src_relay": 1,
+      "ttl": 1
+    },
+    {
+      "dst_relay": 3,
+      "frag_count": 1,
+      "frag_index": 0,
+      "hex": "b70100000000000700020003000101096bb4",
+      "kind": 0,
+      "msg_id": 7,
+      "name": "ttl zero",
+      "payload_hex": "09",
+      "src_relay": 2,
+      "ttl": 0
+    },
+    {
+      "dst_relay": 2571,
+      "frag_count": 1,
+      "frag_index": 0,
+      "hex": "b7010103010203040c0d0a0b000100d907",
+      "kind": 1,
+      "msg_id": 16909060,
+      "name": "ack",
+      "payload_hex": "",
+      "src_relay": 3085,
+      "ttl": 3
+    },
+    {
+      "dst_relay": 6,
+      "frag_count": 1,
+      "frag_index": 0,
+      "hex": "b70100030000002a000500060001ee0726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bba70f0",
+      "kind": 0,
+      "msg_id": 42,
+      "name": "full payload",
+      "payload_hex": "0726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bba",
+      "src_relay": 5,
+      "ttl": 3
+    }
+  ],
+  "host_frames": [
+    {
+      "data_hex": "090807",
+      "dst_relay": 4660,
+      "hex": "001234090807",
+      "kind": 0,
+      "slip_hex": "c0001234090807c0"
+    },
+    {
+      "data_hex": "",
+      "dst_relay": 65535,
+      "hex": "01ffff",
+      "kind": 1,
+      "slip_hex": "c001ffffc0"
+    },
+    {
+      "data_hex": "c0",
+      "dst_relay": 1,
+      "hex": "020001c0",
+      "kind": 2,
+      "slip_hex": "c0020001dbdcc0"
+    }
+  ],
+  "invalid": [
+    {
+      "error": "bad_crc",
+      "hex": "b701000300000001000200030001030102033097",
+      "name": "crc wrong"
+    },
+    {
+      "error": "bad_crc",
+      "hex": "b701000300000001000200030001030112033096",
+      "name": "payload bit flipped"
+    },
+    {
+      "error": "bad_magic",
+      "hex": "b60100030000000100020003000103010203c0a7",
+      "name": "bad magic"
+    },
+    {
+      "error": "bad_version",
+      "hex": "b7020003000000010002000300010301020301b0",
+      "name": "bad version"
+    },
+    {
+      "error": "bad_kind",
+      "hex": "b7010203000000010002000300010301020370ff",
+      "name": "bad kind"
+    },
+    {
+      "error": "truncated",
+      "hex": "b7010003000000010002",
+      "name": "truncated"
+    },
+    {
+      "error": "bad_length",
+      "hex": "b7010003000000010002000300010301020330",
+      "name": "one byte short"
+    },
+    {
+      "error": "bad_length",
+      "hex": "b70100030000000100020003000103010203309600",
+      "name": "one byte long"
+    },
+    {
+      "error": "bad_fragment",
+      "hex": "b70100030000000100020003010101010925",
+      "name": "index not below count"
+    },
+    {
+      "error": "bad_fragment",
+      "hex": "b701000300000001000200030000009869",
+      "name": "fragment count zero"
+    }
+  ],
+  "max_payload": 238,
+  "messages": [
+    {
+      "dst_relay": 772,
+      "frames_hex": [
+        "b7010003000003e801020304000100a8b2"
+      ],
+      "message_hex": "",
+      "msg_id": 1000,
+      "name": "empty",
+      "src_relay": 258,
+      "ttl": 3
+    },
+    {
+      "dst_relay": 772,
+      "frames_hex": [
+        "b7010003000003e90102030400016401203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe8093"
+      ],
+      "message_hex": "01203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe",
+      "msg_id": 1001,
+      "name": "one fragment",
+      "src_relay": 258,
+      "ttl": 3
+    },
+    {
+      "dst_relay": 772,
+      "frames_hex": [
+        "b7010003000003ea010203040001ee0221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b51a1d"
+      ],
+      "message_hex": "0221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5",
+      "msg_id": 1002,
+      "name": "exactly one full fragment",
+      "src_relay": 258,
+      "ttl": 3
+    },
+    {
+      "dst_relay": 772,
+      "frames_hex": [
+        "b7010003000003eb010203040002ee032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b67f87",
+        "b7010003000003eb01020304010201d52cab"
+      ],
+      "message_hex": "032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5",
+      "msg_id": 1003,
+      "name": "two fragments",
+      "src_relay": 258,
+      "ttl": 3
+    },
+    {
+      "dst_relay": 772,
+      "frames_hex": [
+        "b7010003000003ec010203040005ee04234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7ef2d",
+        "b7010003000003ec010203040105eed6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a891f18",
+        "b7010003000003ec010203040205eea8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5bbeb7",
+        "b7010003000003ec010203040305ee7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2dd8d7",
+        "b7010003000003ec010203040405114c6b8aa9c8e70625446382a1c0dffe1d3c349b"
+      ],
+      "message_hex": "04234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c5b7a99b8d7f61534537291b0cfee0d2c4b6a89a8c7e60524436281a0bfdefd1c3b5a7998b7d6f51433527190afceed0c2b4a6988a7c6e504234261809fbeddfc1b3a597897b6d5f4133251708faecdec0b2a496887a6c5e4032241607f9ebddcfb1a39587796b5d4f31231506f8eadcceb0a29486786a5c4e30221405f7e9dbcdbfa1938577695b4d3f211304f6e8daccbea0928476685a4c3e201203f5e7d9cbbdaf91837567594b3d2f1102f4e6d8cabcae90827466584a3c2e1001f3e5d7c9bbad9f81736557493b2d1f00f2e4d6c8baac9e80726456483a2c1e0ff1e3d5c7b9ab9d8f71635547392b1d0ef0e2d4c6b8aa9c8e70625446382a1c0dffe1d3c",
+      "msg_id": 1004,
+      "name": "five fragments",
+      "src_relay": 258,
+      "ttl": 3
+    }
+  ],
+  "note": "Generated by `cargo run -p bitmesh-network --bin gen_relay_vectors`; checked by Rust and by the firmware C codec. Multi-byte fields big-endian, CRC-16/CCITT-FALSE.",
+  "slip": [
+    {
+      "data_hex": "",
+      "encoded_hex": "c0c0"
+    },
+    {
+      "data_hex": "010203",
+      "encoded_hex": "c0010203c0"
+    },
+    {
+      "data_hex": "c0",
+      "encoded_hex": "c0dbdcc0"
+    },
+    {
+      "data_hex": "db",
+      "encoded_hex": "c0dbddc0"
+    },
+    {
+      "data_hex": "dbdcc0dd",
+      "encoded_hex": "c0dbdddcdbdcddc0"
+    },
+    {
+      "data_hex": "c0dbc0",
+      "encoded_hex": "c0dbdcdbdddbdcc0"
+    }
+  ]
+}

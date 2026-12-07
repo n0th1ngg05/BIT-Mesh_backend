@@ -6,6 +6,7 @@
 pub mod channel;
 pub mod conditions;
 pub mod mem;
+pub mod relay;
 mod codec;
 mod events;
 mod swarm;
