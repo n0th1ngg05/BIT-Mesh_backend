@@ -164,8 +164,10 @@ Environment variables you may need: `ANDROID_HOME` (SDK folder) and `ANDROID_NDK
   described in the backend README at phase 9. Google's revocation status list is a file refreshed by the operator.
 - Test material: recorded certificate chains from an emulator and a StrongBox phone (stored under `tests/fixtures/attestation/`), made once during phase 9.
 - `BITMESH_ATTESTATION_ROOTS` (testbench only) points to emulator test roots; production refuses it.
-- Production also needs a real root key and issuer key made with `bitmesh-central keys issue --root <dir>` (phase 9) and the root public key
-  given to nodes as `BITMESH_CENTRAL_ROOT_PUB`.
+- Production also needs a real root key and issuer key. On an offline machine: `bitmesh-central keys create-root --out <dir>`, then
+  `bitmesh-central keys issue --root <dir> --out <dir>/issued`. Copy `root.pub` and the `issuer-*.pem` / `issuer-*.cert` files into
+  `<data_dir>/keys/` on the server (not `root.pem`), and give the `root.pub` content to nodes as `BITMESH_CENTRAL_ROOT_PUB`. Issue a new
+  issuer before the old one expires (30 days by default); central does not make one itself without the root key.
 
 ## 11. ESP32 + LoRa relay (phase 10, specified, not verified)
 | What | Notes |

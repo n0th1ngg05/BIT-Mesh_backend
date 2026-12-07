@@ -35,11 +35,20 @@ They are required: without the variable they fail, they do not skip. Run them th
 tools/with-postgres.sh python -m pytest tests/central
 ```
 
+## Offline root key workflow (phase 9 task 4)
+- `bitmesh-central keys create-root --out <dir>` (offline machine): writes `<dir>/root.pem` (mode 0600, never overwritten) and `<dir>/root.pub`
+  (66 hex characters), prints the public key. `root.pub` is what nodes get as `BITMESH_CENTRAL_ROOT_PUB`.
+- `bitmesh-central keys issue --root <dir> [--out <dir>] [--valid-days N]`: writes `issuer-<id>.pem` and `.cert` (default out `./issued`, default
+  validity `certs.issuer_valid_days`). Copy those two files and `root.pub` into `<data_dir>/keys/` on the server; `root.pem` never leaves the offline machine.
+- Exit codes: 0 done, 1 refused (message on stderr), 2 bad usage. Python: `create_root`, `issue_issuer`, `keys_cli` in `central/records/keys.py`.
+
 ## Keys and certificates (`central/records/keys.py`, `central/processing/certificates.py`) [P-19, P-28]
 - `KeyManager(data_dir, records, mode, config, engine)`: files in `<data_dir>/keys/`: `root.pem`, and per issuer
   `issuer-<id>.pem` (private key, mode 0600) and `issuer-<id>.cert` (SSZ of its `IssuerCertificate`). Every key is also a row in
-  `keys` (path relative to `data_dir`). Testbench creates `root.pem` on first run; production **fails startup** if it is absent
-  (`KeyManagerError`) and never creates one. The extra `engine` argument (not in the plan's signature) is how the manager reads
+  `keys` (path relative to `data_dir`). Testbench creates `root.pem` on first run; production never creates one: it needs `root.pem` **or** `root.pub` (hex of the 33-byte root public key) and
+  otherwise **fails startup** (`KeyManagerError`). With only `root.pub` the server holds no root private key: it records the issuer files copied
+  into `keys/` (`issuer-*.cert` signed by that root, with the matching `.pem`; others are logged and skipped) and uses them; if none is valid it
+  raises an error that says to run `keys issue` offline. The extra `engine` argument (not in the plan's signature) is how the manager reads
   and writes the `keys` table.
 - `current_issuer(now_ms)`: the valid issuer with the latest end; if none is valid it creates one (`valid_from = now`,
   `valid_until = now + certs.issuer_valid_days`), signs it with the root (domain `issuer-cert`) and records it. Old issuers

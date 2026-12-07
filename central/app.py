@@ -94,6 +94,12 @@ def attestation_from_env(env, mode: Mode) -> AttestationVerifier:
 
 def main() -> None:
     """`bitmesh-central`: read the environment (master 9.3), prepare the database and run on port 8100."""
+    import sys
+
+    if len(sys.argv) > 1 and sys.argv[1] == "keys":  # the offline root key workflow (phase 9 task 4)
+        from central.records.keys import keys_cli
+
+        raise SystemExit(keys_cli(sys.argv[2:]))
     import uvicorn
     from sqlalchemy import create_engine
 
