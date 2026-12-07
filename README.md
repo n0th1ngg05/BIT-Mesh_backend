@@ -17,6 +17,7 @@ Proposal-based values are **pending team review** (decision 0002). Performance t
 | What does each module do? | [Modules](docs/modules.md) |
 | What values are agreed? | [Parameters](docs/parameters.md) |
 | What is undecided? | [Open items](docs/open-items.md) |
+| What could go wrong, and what shows it? | [Threat model](docs/threat-model.md) (working draft) |
 | Whom do I consult? | [Ownership](docs/ownership.md) |
 | How do I change something locked? | [Change process](docs/change-process.md) |
 | How do I build it? | [Blueprints](docs/blueprints/) |
