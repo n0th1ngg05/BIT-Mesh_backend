@@ -202,9 +202,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Editing balances, votes, records
 - **May depend on:** Contracts
 - **Decisions:** Rules 3-4
-- **Open items:** 036, 040, 041, 073
+- **Open items:** 036, 040, 041, 073, 093, 094, 095, 096
 - **Consult:** Unassigned
-- **Status:** phase 6 task 5 done (`live.py`, `build_from_env`, `main`); phase 6 task 2 done: telemetry intake (`intake.py`), `LiveState` (`state.py`) and the read routes (`routes.py`); phase 6 task 3 done: `CentralClient`, `/api/audit`, `/api/reviews`, `/api/central/status`, review decisions (`controls/reviews.py`)
+- **Status:** phase 6 task 5 done (`live.py`, `build_from_env`, `main`); phase 6 task 2 done: telemetry intake (`intake.py`), `LiveState` (`state.py`) and the read routes (`routes.py`); phase 6 task 3 done: `CentralClient`, `/api/audit`, `/api/reviews`, `/api/central/status`, review decisions (`controls/reviews.py`); phase 7 task 1 done: run metrics (`metrics.py`)
 
 ## `backend/dashboard/controls`
 - **Purpose:** System and simulation controls
