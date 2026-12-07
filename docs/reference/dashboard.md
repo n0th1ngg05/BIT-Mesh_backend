@@ -12,3 +12,19 @@ Python FastAPI service in `backend/dashboard/`, port 8200. The frontend (`fronte
 - `main()` still exits with a message: the service is wired to the live pieces in task 5.
 
 Tests: `tests/dashboard/test_auth.py` (12; no database needed).
+
+## Telemetry intake and live state (task 2)
+`POST /api/telemetry` (node token only): a JSON array of events matching `contracts/schema/telemetry.schema.json`. The whole batch is checked first; invalid JSON, a non-array, or one bad event gives 422 (the detail names the position of the bad event) and nothing is stored. Success: `{"accepted": n}`.
+`dashboard.monitoring.state.LiveState` (`apply(event)`, `subscribe(listener)`, `counts()`, `nodes()`, `pools()`, `pool(id)`, `elections()`, `transactions(limit)`, `sync()`, `suspicious()`) keeps the views below. Nothing is persisted here (run recording is task 4).
+A node whose last event reached the dashboard 10 s or more ago is `"unreachable"`; the transaction list keeps the last 5,000 [OPEN-073].
+
+### Read routes (viewer or operator token) and their JSON shapes [OPEN-082]
+All times are milliseconds since the epoch; addresses and ids are `0x` hex strings as the nodes send them.
+- `GET /api/nodes` -> list of `{node, mode, roles[], pool_id|null, central_reachable, peers, battery_pct, bytes_sent, bytes_received, last_event_ms, last_seen_ms, status}`; `status` is `online`, `unreachable` or `left` (after `node_left`). `last_seen_ms` is when the dashboard last heard from the node.
+- `GET /api/pools` (newest first) and `GET /api/pools/{id}` (404 when unknown) -> `{pool_id, formed_ms, active, size, members[], primary|null, backups[], validators[], relayers[], last_height|null}`. Members and roles come from the nodes' latest reports; a pool with no members left is kept with `active: false`.
+- `GET /api/elections` (newest first) -> list of `{pool_id, time_ms, validators, relayers, reported_by}`; equal results for one pool are merged and `reported_by` counts the nodes that reported them.
+- `GET /api/transactions?limit=100` (0 to 5000, newest first) -> list of `{tx_id, approved|null, reason|null, latency_ms|null, yes|null, no|null, decided_ms|null, pool_id|null, decided_by[], votes[{node, approve, time_ms}]}`. A transaction seen only through votes has `approved: null`.
+- `GET /api/sync` -> `{pools: [{pool_id, last_height|null, last_block_decisions|null, acked_height|null, nodes: [{node, acked_height, time_ms}]}], interruptions: [{node, kind: "network_interruption"|"network_restored", time_ms}]}` (interruptions newest first).
+- `GET /api/suspicious` -> list of `{node, detail, time_ms, pool_id|null}` (newest first). **Not in master 11.4**: added so that suspicious node events have a place [OPEN-073].
+- `/api/audit`, `/api/reviews`, `/api/central/status` come from the central proxy (task 3).
+Tests: `tests/dashboard/test_state.py` (11), `tests/dashboard/test_intake.py` (9).

@@ -16,6 +16,7 @@ dependencies = [
     "cramjam",
     "cryptography",
     "httpx",
+    "jsonschema",
 ]
 
 [project.optional-dependencies]

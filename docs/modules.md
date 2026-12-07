@@ -202,9 +202,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Editing balances, votes, records
 - **May depend on:** Contracts
 - **Decisions:** Rules 3-4
-- **Open items:** 036, 040, 041
+- **Open items:** 036, 040, 041, 073
 - **Consult:** Unassigned
-- **Status:** not started
+- **Status:** phase 6 task 2 done: telemetry intake (`intake.py`), `LiveState` (`state.py`) and the read routes (`routes.py`); central proxy is task 3
 
 ## `backend/dashboard/controls`
 - **Purpose:** System and simulation controls
