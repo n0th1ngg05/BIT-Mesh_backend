@@ -49,3 +49,9 @@ The embedding app must allow cleartext http to the testbench laptop, ask for the
 - `KeyStoreProviderTest` (8): Rust verifier accepts keystore signatures; 60 signatures all low-S; address equals the Rust derivation; agreement equals an independent JVM ECDH; off-curve point refused; keys survive a new provider; attestation is 1 or 2; the challenge rule.
 - `NodeServiceTest` (3, need the laptop stack): starts and reports `CENTRAL`; stop then start gives the same address; a central-mode transaction is approved after a test credit.
 - The key maths (point decompression, low-S) was checked separately in Python, not in Kotlin.
+
+## Phase 11: local network [OPEN-113]
+- `ConnectivityWatcher` reports the best network (`none`, `wifi`, `wifi_direct`, `hotspot`, `cellular`, `other`) to the node (`reportConnectivity`).
+- `LocalNetworkManager` (decisions in `LocalNetworkPlanner`) keeps a Wi-Fi that has peers, else joins the best member-hosted network, else hosts one (Wi-Fi Direct, or a local-only hotspot). `NodeService.localNetwork` shows `LocalNetworkStatus`.
+- The embedding app must grant ACCESS_FINE_LOCATION (API 31-32) or NEARBY_WIFI_DEVICES (API 33+); without it the status is `PermissionsMissing` and the node runs over relay and mobile data only.
+- Tests: `ConnectivityLogicTest` (5), `LocalNetworkPlannerTest` (10), JVM, passing. The manager and service wiring are untested and have not run on a phone.

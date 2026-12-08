@@ -52,7 +52,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 3
 - **Open items:** 016, 030, 035, 054, 055, 056
 - **Consult:** Farhan
-- **Status:** phase 10: relay frame, SLIP, `RelayTransport` and a relay route (synthetic peer) in `Libp2pNetwork`, 11 loopback tests (OPEN-110, 111); libp2p transport done and tested (phase 4 task 3: TCP, optional QUIC/mDNS, request-response, gossip, admission); secure channel done (task 4; requests and replies on separate counter streams since decision 0005); testbench condition layer done (task 5)
+- **Status:** phase 11: `connectivity` and `report_connectivity` (tested); phase 10: relay frame, SLIP, `RelayTransport` and a relay route (synthetic peer) in `Libp2pNetwork`, 11 loopback tests (OPEN-110, 111); libp2p transport done and tested (phase 4 task 3: TCP, optional QUIC/mDNS, request-response, gossip, admission); secure channel done (task 4; requests and replies on separate counter streams since decision 0005); testbench condition layer done (task 5)
 
 ## `backend/node/crates/whiteboard`
 - **Purpose:** Directory and whiteboard records
