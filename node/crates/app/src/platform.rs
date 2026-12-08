@@ -142,6 +142,8 @@ pub struct NodeHandle {
     inner: crate::runtime::NodeHandle,
     stop: CancellationToken,
     data_dir: PathBuf,
+    clock: Arc<dyn Clock>,
+    connectivity: crate::connectivity::ConnectivityCell,
     // keeps the network's event channel open for the node's lifetime
     _events: tokio::sync::mpsc::Receiver<bitmesh_network::NetEvent>,
 }
@@ -165,6 +167,18 @@ impl NodeHandle {
 
     pub fn recent_txs(&self) -> Result<Vec<MyTx>, PlatformError> {
         recent_txs_in(&self.data_dir)
+    }
+
+    /// The host tells the node which network it is on now (phase 11). Only recorded; the node behaves the same on every network.
+    pub fn report_connectivity(&self, kind: &str, ssid_hash: &[u8]) -> Result<(), PlatformError> {
+        let c = crate::connectivity::parse_report(kind, ssid_hash).map_err(PlatformError::Input)?;
+        self.connectivity.set(c, self.clock.now_ms());
+        Ok(())
+    }
+
+    /// The latest reported network and when it last changed, if the host reported one.
+    pub fn connectivity(&self) -> Option<(crate::connectivity::Connectivity, u64)> {
+        self.connectivity.get()
     }
 
     /// Stops the node. Safe to call twice.
@@ -250,7 +264,7 @@ pub fn start_node(input: NodeConfigInput, deps: PlatformDeps) -> Result<NodeHand
         Ok::<_, PlatformError>((inner, events))
     });
     match built {
-        Ok((inner, events)) => Ok(NodeHandle { rt: Some(rt), inner, stop, data_dir: input.data_dir, _events: events }),
+        Ok((inner, events)) => Ok(NodeHandle { rt: Some(rt), inner, stop, data_dir: input.data_dir, clock, connectivity: Default::default(), _events: events }),
         Err(e) => {
             stop.cancel();
             rt.shutdown_background();

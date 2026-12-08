@@ -407,6 +407,10 @@ pub struct NodeStatusRecord {
     pub pool_key_ready: bool,
     pub members: u64,
     pub reports_known: u64,
+    /// The network the host last reported (`none`, `wifi`, `hotspot`, `wifi_direct`, `cellular`, `other`), if any.
+    pub connectivity_kind: Option<String>,
+    /// First 8 bytes of the SHA-256 of that network's SSID, hex, when the host gave one.
+    pub connectivity_ssid_hash_hex: Option<String>,
     /// Failures of platform callbacks not yet taken with `take_faults`.
     pub fault: Option<String>,
 }
@@ -485,8 +489,16 @@ impl BitmeshNode {
             pool_key_ready: s.pool_key_ready,
             members: s.members as u64,
             reports_known: s.reports_known as u64,
+            connectivity_kind: self.inner.connectivity().map(|(c, _)| c.kind.as_str().to_string()),
+            connectivity_ssid_hash_hex: self.inner.connectivity().and_then(|(c, _)| c.ssid_hash_hex()),
             fault: self.faults.peek(),
         })
+    }
+
+    /// Tells the node which network the phone is on now: `kind` is `none`, `wifi`, `hotspot`, `wifi_direct`, `cellular` or
+    /// `other`; `ssid_hash` is empty or the first 8 bytes of the SHA-256 of the SSID.
+    pub fn report_connectivity(&self, kind: String, ssid_hash: Vec<u8>) -> Result<(), FfiError> {
+        Ok(self.inner.report_connectivity(&kind, &ssid_hash)?)
     }
 
     /// The node's own transactions, newest first.

@@ -1,4 +1,5 @@
 pub mod conditions_poll;
+pub mod connectivity;
 pub mod config;
 pub mod control_api;
 pub mod launcher;
