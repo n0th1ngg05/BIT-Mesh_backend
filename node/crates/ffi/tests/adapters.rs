@@ -353,7 +353,7 @@ fn the_relay_bridge_counts_what_the_relay_reports_and_ignores_noise() {
     let s = bridge.stats();
     assert_eq!((s.acks, s.send_failures, s.bad_host_frames), (1, 1, 1));
     assert_eq!(bridge.take_faults(), None);
-    bridge.close(); // closing twice or feeding afterwards must not panic
-    bridge.close();
+    bridge.end_link(); // ending twice or feeding afterwards must not panic
+    bridge.end_link();
     bridge.feed(status_frame(3));
 }

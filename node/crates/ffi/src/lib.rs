@@ -156,8 +156,9 @@ impl RelayBridge {
         self.faults.take()
     }
 
-    /// Ends the link (the Bluetooth connection was lost); requests waiting on it fail.
-    pub fn close(&self) {
+    /// Ends the link (the Bluetooth connection was lost); requests waiting on it fail. (Not named `close`: that is the
+    /// generated `AutoCloseable.close` of the Kotlin object.)
+    pub fn end_link(&self) {
         self.transport.close();
     }
 }
