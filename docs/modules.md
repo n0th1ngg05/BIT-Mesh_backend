@@ -52,7 +52,7 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Decisions:** 3
 - **Open items:** 016, 030, 035, 054, 055, 056
 - **Consult:** Farhan
-- **Status:** libp2p transport done and tested (phase 4 task 3: TCP, optional QUIC/mDNS, request-response, gossip, admission); secure channel done (task 4; requests and replies on separate counter streams since decision 0005); testbench condition layer done (task 5)
+- **Status:** phase 10: relay frame, SLIP, `RelayTransport` and a relay route (synthetic peer) in `Libp2pNetwork`, 11 loopback tests (OPEN-110, 111); libp2p transport done and tested (phase 4 task 3: TCP, optional QUIC/mDNS, request-response, gossip, admission); secure channel done (task 4; requests and replies on separate counter streams since decision 0005); testbench condition layer done (task 5)
 
 ## `backend/node/crates/whiteboard`
 - **Purpose:** Directory and whiteboard records
@@ -222,9 +222,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Ledger or consensus logic
 - **May depend on:** Contracts, if needed
 - **Decisions:** 8.1
-- **Open items:** 021, 035
+- **Open items:** 021, 035, 108, 112
 - **Consult:** Mizan
-- **Status:** not started
+- **Status:** phase 10: firmware and host-side logic built and unit-tested on the host; not built for a board, never run on hardware; see `docs/reference/relay.md`
 
 ## `frontend/pools-nodes`
 - **Purpose:** Active pools and connected nodes
@@ -332,9 +332,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** User-facing app screens
 - **May depend on:** ffi (generated bindings)
 - **Decisions:** Master blueprint 3 (decision 0002), decision 0006
-- **Open items:** 019-021, 023, 104
+- **Open items:** 019-021, 023, 104, 109
 - **Consult:** Mizan (hardware aspects)
-- **Status:** phase 8 tasks 3 to 5 written (Gradle module, `build-native.sh`, `KeyStoreProvider`, `BatteryProvider`, `TelemetryPoster`, `NodeService`, `BitmeshClient`, instrumented tests); never compiled or run (no Android toolchain here); see `docs/reference/android.md`
+- **Status:** phase 8 tasks 3 to 5 written (Gradle module, `build-native.sh`, `KeyStoreProvider`, `BatteryProvider`, `TelemetryPoster`, `NodeService`, `BitmeshClient`, instrumented tests); never compiled or run (no Android toolchain here); see `docs/reference/android.md`; phase 9 and 10 additions (`EnrolmentPolicy`, `RelayBle`) compile with `kotlinc` and their pure parts have JVM tests
 
 ## `backend/relay/firmware`
 - **Purpose:** ESP32 + SX1262 firmware in C (phase 10)
@@ -342,9 +342,9 @@ The dashboard sections come from the project brief, not from the baseline docume
 - **Does not belong:** Ledger or consensus logic
 - **May depend on:** Relay frame vectors
 - **Decisions:** Phase 10 plan (decision 0002)
-- **Open items:** 035
+- **Open items:** 035, 108, 109
 - **Consult:** Mizan
-- **Status:** not started
+- **Status:** phase 10: frame codec (23 host tests), forwarding (18 host tests), radio, serial, BLE and main written; the ESP-IDF files are syntax-checked against stubs only
 
 ## `frontend/shared`
 - **Purpose:** Frontend shell (phase 6)
